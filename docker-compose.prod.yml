@@ -46,7 +46,6 @@ services:
   backend:
     container_name: frontdashboard-backend
     image: ghcr.io/nathanliska/frontdashboard-backend:${TAG:-latest}
-    pull_policy: always
     # Started, not healthy: an unreachable Redis already degrades rather than fails, so this only
     # buys a resolvable name — worth having, since resolving one that does not exist costs ~4s.
     depends_on:
