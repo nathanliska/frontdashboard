@@ -18,13 +18,21 @@ repos:
     hooks:
       - id: gitleaks
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.1
+  # The lockfile's ruff rather than a hook repo's, so the hook and CI cannot disagree on a rule
+  # or a format, and there is no second version to bump.
+  - repo: local
     hooks:
       - id: ruff
-        args: [--fix]
+        name: ruff
+        entry: uv run --frozen --project backend ruff check --force-exclude --fix
+        language: system
+        types_or: [python, pyi]
         files: ^backend/
       - id: ruff-format
+        name: ruff format
+        entry: uv run --frozen --project backend ruff format --force-exclude
+        language: system
+        types_or: [python, pyi]
         files: ^backend/
 
   - repo: https://github.com/compilerla/conventional-pre-commit
