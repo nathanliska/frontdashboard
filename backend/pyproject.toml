@@ -42,6 +42,9 @@ dev = [
     "testcontainers>=4.15.0",
     # `uvicorn --reload` in Dockerfile (dev) needs this; the production image does not.
     "watchfiles>=1.2.0",
+    # CI's workflow audit. Here rather than in the workflow so the lockfile pins it and Dependabot
+    # moves it; a new release can add audits, which should fail its own PR, not an unrelated one.
+    "zizmor>=1.33.1",
 ]
 
 [tool.ruff]

@@ -1,9 +1,13 @@
 version: 2
+# Every ecosystem waits a week before taking a release: most hijacked releases are caught and pulled
+# within days. Security updates skip the wait.
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
     labels:
       - "dependencies"
       - "ci"
@@ -17,10 +21,18 @@ updates:
     directory: "/backend"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
     labels:
       - "dependencies"
       - "backend"
     groups:
+      # Ahead of `backend`, which would otherwise absorb it: a zizmor release can add audits, and a
+      # new finding should fail its own PR rather than hold every other backend bump with it.
+      zizmor:
+        applies-to: "version-updates"
+        patterns:
+          - "zizmor"
       backend:
         applies-to: "version-updates"
         patterns:
@@ -45,6 +57,8 @@ updates:
     directory: "/frontend"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
     labels:
       - "dependencies"
       - "frontend"
@@ -55,13 +69,6 @@ updates:
         update-types:
           - "version-update:semver-major"
     groups:
-      react:
-        applies-to: "version-updates"
-        patterns:
-          - "react"
-          - "react-dom"
-          - "@types/react"
-          - "@types/react-dom"
       frontend:
         applies-to: "version-updates"
         patterns:
@@ -69,7 +76,6 @@ updates:
         update-types:
           - "minor"
           - "patch"
-      # Listed after `react`, which claims its own packages at every level and must keep doing so.
       frontend-major:
         applies-to: "version-updates"
         patterns:
@@ -81,15 +87,32 @@ updates:
         patterns:
           - "*"
 
-  # Base images float by tag, so patch-level fixes arrive on the next rebuild rather than as a PR
-  # here. What these entries still catch is a tag that stops moving — a new major, or a distro
-  # release the floating tag will never reach on its own.
+  # Hooks that run only at commit, so nothing else would ever move them. Local hooks are skipped.
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "ci"
+    groups:
+      pre-commit:
+        patterns:
+          - "*"
+
+  # Base images float by tag, so their patches arrive on the next rebuild rather than as a PR. These
+  # entries catch a tag that stops moving (a new major, a distro release) and move uv's exact pin.
+  # A Python bump can merge on green: CI reads its version from the backend Dockerfiles.
   - package-ecosystem: "docker"
     directories:
       - "/backend"
       - "/frontend"
     schedule:
       interval: "monthly"
+    cooldown:
+      default-days: 7
     labels:
       - "dependencies"
       - "docker"

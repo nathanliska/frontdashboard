@@ -34,15 +34,10 @@ jobs:
     runs-on: ubuntu-latest
     # A hung step otherwise bills the 360-minute default.
     timeout-minutes: 10
-    env:
-      # Nothing bumps these for you — Dependabot tracks neither a curl nor a uvx pin. Move the
-      # osv pair together.
-      OSV_VERSION: v2.4.0
-      OSV_SHA256: 15314940c10d26af9c6649f150b8a47c1262e8fc7e17b1d1029b0e479e8ed8a0
-      ZIZMOR_VERSION: "1.19.0"
     outputs:
       backend: ${{ steps.sides.outputs.backend }}
       frontend: ${{ steps.sides.outputs.frontend }}
+      python: ${{ steps.python.outputs.version }}
     steps:
       # Computed here rather than in its own job: a detector job would bill a full minute every
       # run, which is more than the skip saves. The cost is Backend/Frontend waiting on this job.
@@ -80,6 +75,17 @@ jobs:
           # The audit diffs against the first parent: the base branch of a PR's merge commit, or
           # the previous commit of a push.
           fetch-depth: 2
+      # The backend Dockerfiles are where the Python version lives, so a Dependabot bump of their
+      # `FROM` line moves CI's tests in the same PR. They must agree, or there is no one answer.
+      - name: Read the Python version the backend images run
+        id: python
+        run: |
+          versions=$(sed -nE 's/^FROM python:([0-9]+\.[0-9]+)-slim.*/\1/p' backend/Dockerfile backend/Dockerfile.prod | sort -u)
+          if [ "$(printf '%s' "$versions" | grep -c .)" -ne 1 ]; then
+            echo "::error::backend/Dockerfile and Dockerfile.prod should name one python:X.Y-slim base between them; found: ${versions:-none}"
+            exit 1
+          fi
+          echo "version=$versions" >> "$GITHUB_OUTPUT"
       - name: Lint GitHub Actions workflows
         uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2.2.0
         with:
@@ -103,33 +109,49 @@ jobs:
             prom/prometheus:v3.7.3 check rules /w/alerts.yml
       # Registration is open to the internet, so a disclosed CVE is not a "fix it next sprint"
       # item — this gates publish deliberately. A finding with no upstream fix yet is the cost.
-      # osv-scanner reads both lockfiles, so neither stack needs installing. Checksum-pinned, so a
-      # swapped release binary fails here rather than auditing the audit away.
-      - name: Install osv-scanner
+      # osv-scanner reads both lockfiles, so neither stack needs installing. The action's image is
+      # tagged with its own release, so Dependabot's bump of this pin is what moves the scanner.
+      - name: Stage the base commit's lockfiles for the advisory audit
         run: |
-          set -eu
-          curl -fsSLo /tmp/osv-scanner \
-            "https://github.com/google/osv-scanner/releases/download/${OSV_VERSION}/osv-scanner_linux_amd64"
-          echo "${OSV_SHA256}  /tmp/osv-scanner" | sha256sum -c -
-          install -m 0755 /tmp/osv-scanner /usr/local/bin/osv-scanner
+          mkdir -p .osv/base/backend .osv/base/frontend
+          git show HEAD^1:backend/uv.lock > .osv/base/backend/uv.lock
+          git show HEAD^1:frontend/package-lock.json > .osv/base/frontend/package-lock.json
+      # Exit 1 means advisories found, which the audit below judges, so neither scan fails the job
+      # itself. A scan that errored writes no results file, and the audit refuses that.
+      - name: Scan the base commit's lockfiles
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        continue-on-error: true
+        with:
+          scan-args: |-
+            --config=osv-scanner.toml
+            --format=json
+            --output=.osv/base.json
+            --lockfile=.osv/base/backend/uv.lock
+            --lockfile=.osv/base/frontend/package-lock.json
+      - name: Scan this change's lockfiles
+        uses: google/osv-scanner-action/osv-scanner-action@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+        continue-on-error: true
+        with:
+          scan-args: |-
+            --config=osv-scanner.toml
+            --format=json
+            --output=.osv/head.json
+            --lockfile=backend/uv.lock
+            --lockfile=frontend/package-lock.json
       # Dependabot alerts own advisories published against what main already ships. This step
       # owns only what the change itself introduces, so an overnight advisory warns here rather
       # than failing every open PR, and a bump into a vulnerable version still fails.
       - name: Audit dependency lockfiles for advisories this change introduces
         run: |
-          scan() {
-            osv-scanner scan source --config=osv-scanner.toml --format=json --output-file="$2" \
-              --lockfile="$1/backend/uv.lock" --lockfile="$1/frontend/package-lock.json" \
-              >/dev/null 2>&1 || [ $? -eq 1 ]  # 1 means advisories found; anything else is a scan error
-          }
-          mkdir -p /tmp/base/backend /tmp/base/frontend
-          git show HEAD^1:backend/uv.lock > /tmp/base/backend/uv.lock
-          git show HEAD^1:frontend/package-lock.json > /tmp/base/frontend/package-lock.json
-          scan /tmp/base /tmp/base.json
-          scan . /tmp/head.json
+          for f in .osv/base.json .osv/head.json; do
+            jq -e 'has("results")' "$f" >/dev/null 2>&1 || {
+              echo "::error title=Advisory scan failed::osv-scanner wrote no results to $f"
+              exit 1
+            }
+          done
           keys='.results[].packages[] | {e: .package.ecosystem, n: .package.name, id: .vulnerabilities[].id} | "\(.id) \(.e) \(.n)"'
-          jq -r "$keys" /tmp/base.json | sort -u > /tmp/base.txt
-          jq -r "$keys" /tmp/head.json | sort -u > /tmp/head.txt
+          jq -r "$keys" .osv/base.json | sort -u > /tmp/base.txt
+          jq -r "$keys" .osv/head.json | sort -u > /tmp/head.txt
           comm -12 /tmp/base.txt /tmp/head.txt | while IFS= read -r line; do
             echo "::warning title=Advisory already on main::$line"
           done
@@ -149,18 +171,24 @@ jobs:
         with:
           enable-cache: true
           working-directory: backend
+          python-version: ${{ steps.python.outputs.version }}
           cache-dependency-glob: |
             pyproject.toml
             uv.lock
-      # actionlint above checks what a workflow says; this checks what it exposes — credential
-      # persistence, injection, dangerous triggers. Any finding fails, and --strict-collection
-      # keeps an unparseable workflow from being silently skipped as a pass.
-      - name: Audit workflow security posture
-        run: uvx zizmor=="${ZIZMOR_VERSION}" --strict-collection .github/workflows/
       - run: npm ci
         working-directory: frontend
       - run: uv sync --frozen
         working-directory: backend
+      # actionlint above checks what a workflow says; this checks what it and the Dependabot config
+      # expose — injection, dangerous triggers, a missing cooldown. Any finding fails, and
+      # --strict-collection keeps an unparseable file from being silently skipped as a pass.
+      - name: Audit workflow and Dependabot security posture
+        working-directory: backend
+        env:
+          # Online audits need it: a pin whose commit is not the tag its comment names, an impostor
+          # commit, an action with a known advisory. The job's token is read-only.
+          GH_TOKEN: ${{ github.token }}
+        run: uv run zizmor --strict-collection ../.github/
       # These backend tests inspect frontend source, so the backend job's side filter cannot own
       # them. Repo checks runs for either side and already has both stacks installed.
       - name: Check conventions spanning backend and frontend
@@ -190,7 +218,8 @@ jobs:
     # `!cancelled()` keeps this running when Repo checks fails: masking test failures behind a
     # lint error costs a whole extra run to discover, which is what this change exists to avoid.
     needs: checks
-    if: ${{ !cancelled() && needs.checks.outputs.backend == 'true' }}
+    # With no Python version read, uv would pick any interpreter and go green on one prod never runs.
+    if: ${{ !cancelled() && needs.checks.outputs.backend == 'true' && needs.checks.outputs.python != '' }}
     runs-on: ubuntu-latest
     # A hung step otherwise bills the 360-minute default.
     timeout-minutes: 10
@@ -211,6 +240,7 @@ jobs:
         with:
           enable-cache: true
           working-directory: backend
+          python-version: ${{ needs.checks.outputs.python }}
           cache-dependency-glob: |
             pyproject.toml
             uv.lock
