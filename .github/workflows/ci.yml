@@ -179,16 +179,16 @@ jobs:
         working-directory: frontend
       - run: uv sync --frozen
         working-directory: backend
-      # actionlint above checks what a workflow says; this checks what it exposes — credential
-      # persistence, injection, dangerous triggers. Any finding fails, and --strict-collection
-      # keeps an unparseable workflow from being silently skipped as a pass.
-      - name: Audit workflow security posture
+      # actionlint above checks what a workflow says; this checks what it and the Dependabot config
+      # expose — injection, dangerous triggers, a missing cooldown. Any finding fails, and
+      # --strict-collection keeps an unparseable file from being silently skipped as a pass.
+      - name: Audit workflow and Dependabot security posture
         working-directory: backend
         env:
           # Online audits need it: a pin whose commit is not the tag its comment names, an impostor
           # commit, an action with a known advisory. The job's token is read-only.
           GH_TOKEN: ${{ github.token }}
-        run: uv run zizmor --strict-collection ../.github/workflows/
+        run: uv run zizmor --strict-collection ../.github/
       # These backend tests inspect frontend source, so the backend job's side filter cannot own
       # them. Repo checks runs for either side and already has both stacks installed.
       - name: Check conventions spanning backend and frontend
