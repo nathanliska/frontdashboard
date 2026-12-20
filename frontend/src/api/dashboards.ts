@@ -45,10 +45,7 @@ import type { DashboardSummary as DashboardSummaryType } from './generated/contr
 // A create is the response union's mirror: `widget_type` discriminates, each variant carries its
 // own typed config, and only the list variant can bind a resource.
 export type WidgetCreate =
-  | ClockWidgetCreate
-  | CalendarWidgetCreate
-  | ListWidgetCreate
-  | AgendaWidgetCreate
+  ClockWidgetCreate | CalendarWidgetCreate | ListWidgetCreate | AgendaWidgetCreate
 
 // No standalone `WidgetResponse` in the generated contract — FastAPI inlines the discriminated
 // union, so it is composed here from the generated variants. `widget_type` generates as a
@@ -88,8 +85,7 @@ const WidgetAddedSchema = WidgetAddedResponse.extend({
 export type WidgetAdded = z.infer<typeof WidgetAddedSchema>
 
 export type UpdateLayoutResult =
-  | { conflict: false; dashboard: Dashboard }
-  | { conflict: true; detail?: string }
+  { conflict: false; dashboard: Dashboard } | { conflict: true; detail?: string }
 
 async function parseDashboard(res: Response): Promise<Dashboard> {
   return parseJson(res, DashboardSchema)
