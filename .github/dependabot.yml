@@ -113,6 +113,10 @@ updates:
       interval: "monthly"
     cooldown:
       default-days: 7
+      # A floating tag is dated by its latest rebuild, not by when its version shipped, so waiting on
+      # one can hold a new Python back indefinitely while prod already pulls every rebuild unwaited.
+      include:
+        - "astral-sh/uv"
     labels:
       - "dependencies"
       - "docker"
