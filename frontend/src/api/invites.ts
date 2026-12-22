@@ -58,6 +58,8 @@ export async function apiRevokeInvite(dashboardId: string, inviteId: string): Pr
   )
 }
 
+export const INVITE_FAILED = 'Something went wrong. Try opening the link again in a moment.'
+
 // In-flight only — a preview must stay fresh (the invite can be spent at any moment), so this
 // dedupes the StrictMode double-mount without caching the result.
 const invitePreviewRequests = new Map<string, Promise<InvitePreviewResponse>>()
@@ -69,7 +71,7 @@ export async function apiPreviewInvite(code: string): Promise<InvitePreviewRespo
 
   const request = (async () => {
     const res = await apiFetch(`/api/invites/${encodeURIComponent(code)}`)
-    if (!res.ok) throw await readError(res, 'This invite link is no longer valid.')
+    if (!res.ok) throw await readError(res, INVITE_FAILED)
     return parseJson(res, InvitePreviewResponse)
   })().finally(() => {
     invitePreviewRequests.delete(code)
@@ -81,6 +83,6 @@ export async function apiPreviewInvite(code: string): Promise<InvitePreviewRespo
 
 export async function apiAcceptInvite(code: string): Promise<InviteAcceptResponse> {
   const res = await apiFetch(`/api/invites/${encodeURIComponent(code)}/accept`, { method: 'POST' })
-  if (!res.ok) throw await readError(res, 'This invite link is no longer valid.')
+  if (!res.ok) throw await readError(res, INVITE_FAILED)
   return parseJson(res, InviteAcceptResponse)
 }

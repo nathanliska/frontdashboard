@@ -1,9 +1,24 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { apiAcceptInvite, apiPreviewInvite, type InvitePreviewResponse } from '../api/invites'
+import { ApiError } from '../api/http'
+import {
+  apiAcceptInvite,
+  apiPreviewInvite,
+  INVITE_FAILED,
+  type InvitePreviewResponse,
+} from '../api/invites'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
 import { useDashboardStore } from '../stores/dashboard'
+
+/** Only a 404 means the invite is spent; after any other failure the same link may still work. */
+function inviteErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && err.status === 404) {
+    return 'This invite link is no longer valid. Ask the sender for a new invitation.'
+  }
+  return err instanceof ApiError ? err.message : INVITE_FAILED
+}
 
 /**
  * Where an invite link lands. The code in the URL is the credential, so the preview is readable
@@ -13,6 +28,7 @@ import { useDashboardStore } from '../stores/dashboard'
  * it, which is what keeps message-preview crawlers from burning invites.
  */
 export function InvitePage() {
+  usePageTitle('Dashboard invitation · FrontDashboard')
   const { code = '' } = useParams<{ code: string }>()
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
@@ -32,7 +48,7 @@ export function InvitePage() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'This invite link is no longer valid.')
+          setError(inviteErrorMessage(err))
         }
       })
 
@@ -57,13 +73,13 @@ export function InvitePage() {
       await loadSummaries(true)
       navigate(ROUTES.dashboard(result.dashboard_id), { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'This invite link is no longer valid.')
+      setError(inviteErrorMessage(err))
       setAccepting(false)
     }
   }
 
   return (
-    <div className="flex h-screen items-center justify-center bg-zinc-950">
+    <div className="flex min-h-dvh items-center justify-center bg-zinc-950 py-6">
       <div className="w-full max-w-sm px-6 text-center">
         {error ? (
           <>
