@@ -2,7 +2,13 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ListDetail, ListSummary } from '../api/lists'
-import { deferred, makeListItem, makeListSummary } from '../test/fixtures'
+import {
+  deferred,
+  makeListDetail,
+  makeListItem,
+  makeListSummary,
+  makeSseEvent,
+} from '../test/fixtures'
 import { signIn } from '../test/signIn'
 import { resetAgendaData, useAgendaItems } from './agendaData'
 import { fetchDashboardLists } from './dashboardListsBatch'
@@ -45,6 +51,19 @@ beforeEach(() => {
   api.apiCreateItem.mockResolvedValue(item)
   api.apiUpdateItem.mockResolvedValue(item)
 })
+
+// Someone else's change starts a reload, which then answers before our own write is saved.
+const foreignChange = (listId: string) =>
+  act(() =>
+    lists.handleListResourceEvent(
+      makeSseEvent({
+        event_type: 'list.updated',
+        entity_type: 'list',
+        entity_id: listId,
+        payload: { list_id: listId, dashboard_id: 'dash-1' },
+      }),
+    ),
+  )
 
 describe('our own list writes', () => {
   it.each<[string, () => Promise<unknown>]>([
@@ -135,5 +154,187 @@ describe('our own list writes', () => {
 
     await vi.waitFor(() => expect(result.current.data).toEqual([]))
     expect(api.apiGetListDetails).toHaveBeenCalledTimes(1)
+  })
+
+  it('not add an item twice when a reload already brought it in', async () => {
+    api.apiGetList
+      .mockResolvedValueOnce(makeListDetail({ id: 'list-1', items: [] }))
+      .mockResolvedValue(makeListDetail({ id: 'list-1', items: [item] }))
+    const created = deferred<typeof item>()
+    api.apiCreateItem.mockReturnValue(created.promise)
+    const { result } = renderHook(() => lists.useListDetail('list-1'))
+    await vi.waitFor(() => expect(result.current.data).not.toBeNull())
+
+    let added!: Promise<void>
+    act(() => {
+      added = lists.addListItem('list-1', 'Milk')
+    })
+    foreignChange('list-1')
+    await vi.waitFor(() => expect(result.current.data?.items).toHaveLength(1))
+    await act(async () => {
+      created.resolve(item)
+      await added
+    })
+
+    expect(result.current.data?.items).toHaveLength(1)
+    expect(result.current.data?.item_count).toBe(1)
+  })
+
+  it.each([
+    // An item change without values reloads the list, not the sidebar.
+    ['list', 'list.item.checked', 'list_item', [item], 0],
+    ['sidebar', 'list.updated', 'list', [], 1],
+  ] as const)(
+    'count an added item once when only the %s reload already has it',
+    async (_, eventType, entityType, reloadedItems, reloadedCount) => {
+      const listWith = (items: (typeof item)[]) =>
+        makeListDetail({ id: 'list-1', dashboard_id: 'dash-1', items })
+      // First load, the reload racing the add, then the server's state once the add is saved.
+      api.apiGetLists
+        .mockResolvedValueOnce([{ ...before, item_count: 0 }])
+        .mockResolvedValueOnce([{ ...before, item_count: reloadedCount }])
+        .mockResolvedValue([{ ...before, item_count: 1 }])
+      api.apiGetList
+        .mockResolvedValueOnce(listWith([]))
+        .mockResolvedValueOnce(listWith([...reloadedItems]))
+        .mockResolvedValue(listWith([item]))
+      const created = deferred<typeof item>()
+      api.apiCreateItem.mockReturnValue(created.promise)
+      const summaries = renderHook(() => lists.useListSummaries('dash-1'))
+      const detail = renderHook(() => lists.useListDetail('list-1'))
+      await vi.waitFor(() => expect(summaries.result.current.data).not.toBeNull())
+      await vi.waitFor(() => expect(detail.result.current.data).not.toBeNull())
+
+      let added!: Promise<void>
+      act(() => {
+        added = lists.addListItem('list-1', 'Milk')
+      })
+      act(() =>
+        lists.handleListResourceEvent(
+          makeSseEvent({
+            event_type: eventType,
+            entity_type: entityType,
+            entity_id: entityType === 'list' ? 'list-1' : 'other-item',
+            payload: { list_id: 'list-1', dashboard_id: 'dash-1' },
+          }),
+        ),
+      )
+      // Background reloads never show loading, so wait for the requests and let them answer.
+      await vi.waitFor(() => expect(api.apiGetList).toHaveBeenCalledTimes(2))
+      await act(async () => {})
+      await act(async () => {
+        created.resolve(item)
+        await added
+      })
+
+      expect(detail.result.current.data?.items).toHaveLength(1)
+      expect(summaries.result.current.data?.[0].item_count).toBe(1)
+      expect(api.apiGetList).toHaveBeenCalledTimes(2)
+      expect(api.apiGetLists).toHaveBeenCalledTimes(1 + reloadedCount)
+    },
+  )
+})
+
+const reorderTargets = [
+  {
+    name: 'list',
+    read: api.apiGetLists,
+    save: api.apiReorderLists,
+    held: (ids: string[]) => ids.map((id) => makeListSummary({ id, dashboard_id: 'dash-1' })),
+    show: () => {
+      const { result } = renderHook(() => lists.useListSummaries('dash-1'))
+      return () => result.current.data?.map((list) => list.id)
+    },
+    reorder: (ids: string[]) => lists.reorderLists('dash-1', ids),
+    theirs: (ids: string[]) =>
+      makeSseEvent({
+        event_type: 'list.reordered',
+        entity_type: 'dashboard',
+        payload: { dashboard_id: 'dash-1', list_ids: ids },
+      }),
+  },
+  {
+    name: 'item',
+    read: api.apiGetList,
+    save: api.apiReorderItems,
+    held: (ids: string[]) => makeListDetail({ id: 'list-1', itemIds: ids }),
+    show: () => {
+      const { result } = renderHook(() => lists.useListDetail('list-1'))
+      return () => result.current.data?.items.map((i) => i.id)
+    },
+    reorder: (ids: string[]) => lists.reorderListItems('list-1', ids),
+    theirs: (ids: string[]) =>
+      makeSseEvent({
+        event_type: 'list.item.reordered',
+        entity_type: 'list',
+        entity_id: 'list-1',
+        payload: { list_id: 'list-1', dashboard_id: 'dash-1', item_ids: ids },
+      }),
+  },
+]
+
+describe.each(reorderTargets)('our own $name reorder', (target) => {
+  async function load(ids: string[], reload?: Promise<unknown>) {
+    target.read.mockResolvedValue(target.held(ids))
+    if (reload) target.read.mockResolvedValueOnce(target.held(ids)).mockReturnValueOnce(reload)
+    const order = target.show()
+    await vi.waitFor(() => expect(order()).toBeDefined())
+    return order
+  }
+
+  function begin(ids: string[]) {
+    let saved!: Promise<void>
+    act(() => {
+      saved = target.reorder(ids)
+    })
+    return saved
+  }
+
+  it('stays when a reload answers before it is saved', async () => {
+    const reload = deferred<unknown>()
+    const save = deferred<void>()
+    target.save.mockReturnValue(save.promise)
+    const order = await load(['a', 'b'], reload.promise)
+
+    foreignChange('list-1')
+    const saved = begin(['b', 'a'])
+    await act(async () => reload.resolve(target.held(['a', 'b'])))
+    await act(async () => {
+      save.resolve()
+      await saved
+    })
+
+    expect(order()).toEqual(['b', 'a'])
+  })
+
+  it("gives way to someone else's that arrives before it is saved", async () => {
+    const save = deferred<void>()
+    target.save.mockReturnValue(save.promise)
+    const order = await load(['a', 'b', 'c'])
+
+    const saved = begin(['c', 'a', 'b'])
+    act(() => lists.handleListResourceEvent(target.theirs(['b', 'c', 'a'])))
+    await act(async () => {
+      save.resolve()
+      await saved
+    })
+
+    expect(order()).toEqual(['b', 'c', 'a'])
+  })
+
+  it('stays dragged straight back when the first save answers last', async () => {
+    const first = deferred<void>()
+    const second = deferred<void>()
+    target.save.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const order = await load(['a', 'b'])
+
+    const saves = Promise.all([begin(['b', 'a']), begin(['a', 'b'])])
+    await act(async () => {
+      second.resolve()
+      first.resolve()
+      await saves
+    })
+
+    expect(order()).toEqual(['a', 'b'])
   })
 })
