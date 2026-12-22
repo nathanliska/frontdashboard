@@ -195,8 +195,11 @@ nothing (`empty_parameter_set_mark = "fail_at_collect"`), router sources are enu
   Authorization refusals are a different thing and stay out.
 - Child resources reach access through `load_dashboard_access` / `list_accessible_dashboard_ids`,
   which filter trashed dashboards. Querying a child table directly breaks that invariant.
-- Commit and fan out through `commit_and_broadcast(...)`, never `manager.broadcast`. Build the
-  event dict *before* the call, and address it with `dashboard_audience_user_ids(...)`.
+- Commit and announce a dashboard-scoped write with one `commit_event(...)` call, last, after every
+  change is staged; a write to the dashboard itself, layout and widgets included, uses
+  `commit_dashboard_event(...)`, which carries its version. A write that also notifies someone
+  builds its frames *before* `commit_and_broadcast(...)`, addressed with `dashboard_fanout(...)`.
+  Never `manager.broadcast`.
 - **Anything reaching Valkey degrades; it never fails the request**, and says so with a metric.
 - A new **labelled** metric names its children at import, or `increase()` reports 0 through the
   first event it counts. Only a genuinely unbounded label (route) is exempt.

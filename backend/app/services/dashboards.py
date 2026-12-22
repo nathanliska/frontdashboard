@@ -11,7 +11,7 @@ from app.models.share import PrincipalType, ResourceShare, ResourceType
 from app.models.user import User
 from app.schemas.dashboards import DashboardResponse, DashboardSummary, WidgetResponseAdapter
 from app.services import permissions
-from app.services.activity import EventType, build_event_message
+from app.services.activity import EventType, build_event_message, commit_event
 from app.services.preferences import favorite_dashboard_ids_from_preferences, remove_dashboard_from_preferences
 
 
@@ -187,9 +187,6 @@ async def build_dashboard_event_message(
     current_user: User,
     dashboard: Dashboard,
     payload: dict[str, Any] | None = None,
-    entity_type: str = "dashboard",
-    entity_id: uuid.UUID | None = None,
-    entity_version: int | None = None,
     client_id: str | None = None,
 ) -> dict:
     # Name every dashboard event after its dashboard: the feed renders "You rearranged widgets on
@@ -199,9 +196,34 @@ async def build_dashboard_event_message(
         event_type=event_type,
         current_user=current_user,
         dashboard=dashboard,
-        entity_type=entity_type,
-        entity_id=entity_id or dashboard.id,
+        entity_type="dashboard",
+        entity_id=dashboard.id,
         payload={"name": dashboard.name, **(payload or {})},
         client_id=client_id,
-        entity_version=dashboard.version if entity_version is None else entity_version,
+        entity_version=dashboard.version,
+    )
+
+
+async def commit_dashboard_event(
+    db: AsyncSession,
+    *,
+    event_type: EventType,
+    current_user: User,
+    dashboard: Dashboard,
+    shares: list[ResourceShare],
+    payload: dict[str, Any] | None = None,
+    client_id: str | None = None,
+) -> None:
+    """`commit_event` for a write to the dashboard itself, naming it and carrying its version."""
+    await commit_event(
+        db,
+        event_type=event_type,
+        current_user=current_user,
+        dashboard=dashboard,
+        shares=shares,
+        entity_type="dashboard",
+        entity_id=dashboard.id,
+        payload={"name": dashboard.name, **(payload or {})},
+        client_id=client_id,
+        entity_version=dashboard.version,
     )

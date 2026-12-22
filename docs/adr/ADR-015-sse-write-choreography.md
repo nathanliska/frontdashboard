@@ -1,6 +1,6 @@
 # ADR-015: SSE Write Choreography — Build Before Commit, Broadcast After
 
-**Date:** 2026-07-20
+**Date:** 2026-07-20 (amended 2026-12-21 — ordinary writes make one call)
 
 ## Context
 
@@ -25,7 +25,9 @@ Fix the choreography for every mutating route:
 2. **Commit and fan out through `sse/choreography.py`**, which commits and then broadcasts, so
    subscribers only ever see committed state. Routes hand it prepared `Fanout`s and never reach for
    `manager.broadcast` themselves; `test_sse_choreography_coverage.py` fails the build on a router
-   that does.
+   that does. A write whose only announcement goes to the dashboard's audience makes one call,
+   `commit_event` (or `commit_dashboard_event`), which builds the frame, commits and fans out. One
+   that also notifies someone, or changes who the audience is, builds its frames itself.
 3. **Broadcast to `{dashboard.user_id} ∪ share principal_ids`** (the owner plus everyone the resource
    is shared with) — miss a principal and their open tab silently goes stale.
 
@@ -39,9 +41,10 @@ single commit**, so activity events and notifications land in the *same* transac
   expiry.
 - **Activity + notification atomicity**: because helpers only `db.add` and the route owns the commit,
   a mutation and its audit/notification records commit or roll back together — no orphaned events.
-- **Audience correctness is manual**: the broadcast set must be computed from owner + share
-  principals on every route; it's a load-bearing detail with a silent failure mode (stale tabs).
+- **Audience correctness has a silent failure mode**: a set that misses a principal leaves their tab
+  stale, so it is computed in one place (`dashboard_audience_user_ids`) from the owner and share
+  principals.
 - **The ordering is now structural, not a convention**: it lives in one function rather than at every
-  mutating route, and a test rejects any router that bypasses it. Building the payload before the
-  commit and choosing the audience remain the route's job, so those two stay conventions — the seam
-  narrows what can silently go wrong, it does not eliminate it.
+  mutating route, and a test rejects any router that bypasses it. For the one-call writes the
+  payload order and the audience follow from the call as well; the sharing, dashboard-deletion,
+  invite and account routes still choose both by hand.

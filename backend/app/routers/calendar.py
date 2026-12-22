@@ -30,7 +30,7 @@ from app.schemas.calendar import (
 )
 from app.schemas.shares import ResourceAccessResponse
 from app.services import permissions
-from app.services.activity import EventType, log_event
+from app.services.activity import EventType, commit_event
 from app.services.calendar import (
     MAX_OCCURRENCE_WINDOW,
     MAX_RESPONSE_CANDIDATES,
@@ -47,14 +47,12 @@ from app.services.calendar import (
 from app.services.quota import assert_under_quota, limit_message
 from app.services.shares import (
     dashboard_audience_user_ids,
-    dashboard_fanout,
     dashboard_managed_permissions_response,
     list_accessible_dashboard_ids,
     load_dashboard_access,
     raise_dashboard_managed_permissions_error,
 )
-from app.sse.choreography import ClientIdHeader, commit_and_broadcast
-from app.sse.events import build_activity_sse_dict
+from app.sse.choreography import ClientIdHeader
 
 logger = logging.getLogger(__name__)
 
@@ -62,11 +60,6 @@ router = APIRouter(prefix="/calendar", tags=["calendar"])
 
 # One page of the trash. Nothing on the client mirrors this — the response names the next cursor.
 _TRASH_PAGE_SIZE = 200
-
-
-def _echo_stamp(client_id: str | None) -> dict[str, str]:
-    """The payload field the issuing tab matches its own echo on; absent when the write carried none."""
-    return {} if client_id is None else {"origin_client_id": client_id}
 
 
 async def _get_event_access(
@@ -225,17 +218,17 @@ async def create_event(
     await db.flush()
     await _replace_participants(db, event, body.participants, dashboard, shares)
 
-    activity = log_event(
+    await commit_event(
         db,
         event_type=EventType.calendar_event_created,
-        actor_id=current_user.id,
-        actor_display_name=current_user.display_name,
+        current_user=current_user,
+        dashboard=dashboard,
+        shares=shares,
         entity_type="calendar_event",
         entity_id=event.id,
-        payload={"title": event.title, "recurring": event.recurrence is not None, "dashboard_id": str(dashboard.id)} | _echo_stamp(client_id),
+        payload={"title": event.title, "recurring": event.recurrence is not None},
+        client_id=client_id,
     )
-    event_message = await build_activity_sse_dict(db, activity)
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     await db.refresh(event)
     return _event_response(event, (await _participants_by_event(db, {event.id})).get(event.id, []))
 
@@ -506,17 +499,17 @@ async def update_event(
     except CalendarExpansionError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
 
-    activity = log_event(
+    await commit_event(
         db,
         event_type=EventType.calendar_event_updated,
-        actor_id=current_user.id,
-        actor_display_name=current_user.display_name,
+        current_user=current_user,
+        dashboard=dashboard,
+        shares=shares,
         entity_type="calendar_event",
         entity_id=event.id,
-        payload={"title": event.title, "recurring": event.recurrence is not None, "dashboard_id": str(dashboard.id)} | _echo_stamp(client_id),
+        payload={"title": event.title, "recurring": event.recurrence is not None},
+        client_id=client_id,
     )
-    event_message = await build_activity_sse_dict(db, activity)
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     await db.refresh(event)
     return _event_response(event, (await _participants_by_event(db, {event.id})).get(event.id, []))
 
@@ -578,18 +571,17 @@ async def update_occurrence(
     except CalendarExpansionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    activity = log_event(
+    await commit_event(
         db,
         event_type=EventType.calendar_event_occurrence_cancelled if body.cancelled else EventType.calendar_event_occurrence_updated,
-        actor_id=current_user.id,
-        actor_display_name=current_user.display_name,
+        current_user=current_user,
+        dashboard=dashboard,
+        shares=shares,
         entity_type="calendar_event",
         entity_id=event.id,
-        payload={"title": event.title, "occurrence_start": body.occurrence_start.astimezone(UTC).isoformat(), "dashboard_id": str(dashboard.id)}
-        | _echo_stamp(client_id),
+        payload={"title": event.title, "occurrence_start": body.occurrence_start.astimezone(UTC).isoformat()},
+        client_id=client_id,
     )
-    event_message = await build_activity_sse_dict(db, activity)
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     await db.refresh(override)
 
     if not occurrence:
@@ -618,19 +610,19 @@ async def delete_event(
     event, dashboard, shares, role = await _get_event_access(event_id, current_user, db)
     permissions.assert_can_edit(role)
 
-    activity = log_event(
-        db,
-        event_type=EventType.calendar_event_deleted,
-        actor_id=current_user.id,
-        actor_display_name=current_user.display_name,
-        entity_type="calendar_event",
-        entity_id=event.id,
-        payload={"title": event.title, "dashboard_id": str(dashboard.id)} | _echo_stamp(client_id),
-    )
     event.deleted_at = datetime.now(UTC)
     event.updated_by = current_user.id
-    event_message = await build_activity_sse_dict(db, activity)
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
+    await commit_event(
+        db,
+        event_type=EventType.calendar_event_deleted,
+        current_user=current_user,
+        dashboard=dashboard,
+        shares=shares,
+        entity_type="calendar_event",
+        entity_id=event.id,
+        payload={"title": event.title},
+        client_id=client_id,
+    )
 
 
 @router.post("/events/{event_id}/restore", response_model=CalendarEventResponse)
@@ -659,17 +651,17 @@ async def restore_event(
 
     event.deleted_at = None
     event.updated_by = current_user.id
-    activity = log_event(
+    await commit_event(
         db,
         event_type=EventType.calendar_event_created,
-        actor_id=current_user.id,
-        actor_display_name=current_user.display_name,
+        current_user=current_user,
+        dashboard=dashboard,
+        shares=shares,
         entity_type="calendar_event",
         entity_id=event.id,
-        payload={"title": event.title, "restored": True, "dashboard_id": str(dashboard.id)} | _echo_stamp(client_id),
+        payload={"title": event.title, "restored": True},
+        client_id=client_id,
     )
-    event_message = await build_activity_sse_dict(db, activity)
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     await db.refresh(event)
     return _event_response(event, (await _participants_by_event(db, {event.id})).get(event.id, []))
 

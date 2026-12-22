@@ -28,6 +28,7 @@ from app.services import permissions
 from app.services.activity import EventType
 from app.services.dashboards import (
     build_dashboard_event_message,
+    commit_dashboard_event,
     list_accessible_dashboard_summaries,
     load_widgets,
     remove_dashboard_from_user_preferences,
@@ -82,18 +83,13 @@ async def create_dashboard(
     dashboard = Dashboard(user_id=current_user.id, name=body.name)
     db.add(dashboard)
     await db.flush()
-    event_message = await build_dashboard_event_message(
+    await commit_dashboard_event(
         db,
         event_type=EventType.dashboard_created,
         current_user=current_user,
         dashboard=dashboard,
-        payload={"name": dashboard.name},
+        shares=[],
         client_id=client_id,
-    )
-    await commit_and_broadcast(
-        db,
-        actor_id=current_user.id,
-        fanouts=[dashboard_fanout(event_message, dashboard, [])],
     )
     await db.refresh(dashboard)
     summary = to_summary(
@@ -122,20 +118,19 @@ async def update_dashboard_meta(
     if body.name is not None:
         permissions.assert_can_edit(role)
         dashboard.name = body.name
-    event_message = await build_dashboard_event_message(
+    await commit_dashboard_event(
         db,
         event_type=EventType.dashboard_updated,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         payload={
-            "name": dashboard.name,
             # Every patchable field is a vocabulary member; test_changed_fields_coverage.py
             # fails the build if one is ever added that isn't.
             "changed_fields": sorted(ChangedField(field) for field in body.model_fields_set),
         },
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     await db.refresh(dashboard)
     current_shares = await get_resource_shares(ResourceType.dashboard, dashboard.id, db)
     access_description = "Owned by you" if dashboard.user_id == current_user.id else "Shared directly with you"
@@ -249,15 +244,15 @@ async def restore_dashboard(
 
     dashboard.deleted_at = None
     shares = await get_resource_shares(ResourceType.dashboard, dashboard.id, db)
-    event_message = await build_dashboard_event_message(
+    await commit_dashboard_event(
         db,
         event_type=EventType.dashboard_updated,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         payload={"changed_fields": [ChangedField.restored]},
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     await db.refresh(dashboard)
     return to_summary(
         dashboard,
@@ -375,15 +370,15 @@ async def update_layout(
             payload["widget_id"] = str(gestured.id)
             payload["widget_type"] = gestured.widget_type
             payload["layout_action"] = body.gesture.action
-    event_message = await build_dashboard_event_message(
+    await commit_dashboard_event(
         db,
         event_type=EventType.dashboard_updated,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         payload=payload,
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     await db.refresh(dashboard)
     widgets = await load_widgets(dashboard.id, db)
     current_shares = await get_resource_shares(ResourceType.dashboard, dashboard.id, db)

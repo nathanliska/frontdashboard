@@ -27,18 +27,17 @@ from app.schemas.lists import (
 )
 from app.schemas.shares import ResourceAccessResponse
 from app.services import permissions
-from app.services.activity import EventType, build_event_message
+from app.services.activity import EventType, commit_event
 from app.services.dashboard_widgets import remove_list_widgets
 from app.services.quota import assert_under_quota, limit_message
 from app.services.retention import purge_list
 from app.services.shares import (
-    dashboard_fanout,
     dashboard_managed_permissions_response,
     list_accessible_dashboard_ids,
     load_dashboard_access,
     raise_dashboard_managed_permissions_error,
 )
-from app.sse.choreography import ClientIdHeader, commit_and_broadcast
+from app.sse.choreography import ClientIdHeader
 
 router = APIRouter(prefix="/lists", tags=["lists"])
 
@@ -150,17 +149,17 @@ async def create_list(
     db.add(lst)
     await db.flush()
 
-    event_message = await build_event_message(
+    await commit_event(
         db,
         event_type=EventType.list_created,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         entity_type="list",
         entity_id=lst.id,
         payload={"name": lst.name, "list_type": str(lst.list_type)},
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     return await _mutated_list_response(db, lst, 0)
 
 
@@ -232,11 +231,12 @@ async def reorder_lists(
         lst.sort_order = position
         lst.updated_by = current_user.id
 
-    event_message = await build_event_message(
+    await commit_event(
         db,
         event_type=EventType.list_reordered,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         entity_type="dashboard",
         entity_id=body.dashboard_id,
         payload={
@@ -245,7 +245,6 @@ async def reorder_lists(
         },
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
 
 
 # Declared before /{list_id} so the static segment wins (same pattern as PUT /order).
@@ -349,17 +348,17 @@ async def restore_list(
     lst.deleted_at = None
     lst.updated_by = current_user.id
 
-    event_message = await build_event_message(
+    await commit_event(
         db,
         event_type=EventType.list_created,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         entity_type="list",
         entity_id=lst.id,
         payload={"name": lst.name, "restored": True},
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     count_result = await db.execute(select(func.count(ListItem.id)).where(ListItem.list_id == lst.id))
     return await _mutated_list_response(db, lst, count_result.scalar_one())
 
@@ -423,17 +422,17 @@ async def update_list(
         lst.name = body.name
     lst.updated_by = current_user.id
 
-    event_message = await build_event_message(
+    await commit_event(
         db,
         event_type=EventType.list_updated,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         entity_type="list",
         entity_id=lst.id,
         payload={"name": lst.name},
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     count_result = await db.execute(select(func.count(ListItem.id)).where(ListItem.list_id == list_id))
     return await _mutated_list_response(db, lst, count_result.scalar_one())
 
@@ -458,19 +457,19 @@ async def delete_list(
     lst, dashboard, shares, role = await _get_list_access(list_id, current_user, db, lock_dashboard=True)
     permissions.assert_can_edit(role)
     await remove_list_widgets(lst.id, db)
+    lst.deleted_at = datetime.now(UTC)
 
-    event_message = await build_event_message(
+    await commit_event(
         db,
         event_type=EventType.list_deleted,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         entity_type="list",
         entity_id=lst.id,
         payload={"name": lst.name},
         client_id=client_id,
     )
-    lst.deleted_at = datetime.now(UTC)
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
 
 
 @router.post("/{list_id}/items", status_code=status.HTTP_201_CREATED, response_model=ListItemResponse)
@@ -528,11 +527,12 @@ async def create_item(
     # Built before the commit so the event can carry the whole row: a client holding the list
     # appends it instead of reading the list and the agenda again.
     response = await _item_response(db, item)
-    event_message = await build_event_message(
+    await commit_event(
         db,
         event_type=EventType.list_item_created,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         entity_type="list_item",
         entity_id=item.id,
         payload={
@@ -543,7 +543,6 @@ async def create_item(
         },
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     return response
 
 
@@ -581,11 +580,12 @@ async def update_item(
     # value, and the instance is flush-expired.
     changed_values = body.model_dump(mode="json", include=body.model_fields_set)
 
-    event_message = await build_event_message(
+    await commit_event(
         db,
         event_type=EventType.list_item_checked if "checked" in body.model_fields_set else EventType.list_item_updated,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         entity_type="list_item",
         entity_id=item.id,
         payload={
@@ -597,7 +597,6 @@ async def update_item(
         },
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     return await _item_response(db, item)
 
 
@@ -630,18 +629,18 @@ async def delete_item(
     if item is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
 
-    event_message = await build_event_message(
+    await db.delete(item)
+    await commit_event(
         db,
         event_type=EventType.list_item_deleted,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         entity_type="list_item",
         entity_id=item.id,
         payload={"list_id": str(list_id), "list_name": lst.name, "text": item.text},
         client_id=client_id,
     )
-    await db.delete(item)
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
 
 
 @router.put("/{list_id}/items/order", status_code=status.HTTP_204_NO_CONTENT)
@@ -670,11 +669,12 @@ async def reorder_items(
         item.sort_order = position
         item.updated_by = current_user.id
 
-    event_message = await build_event_message(
+    await commit_event(
         db,
         event_type=EventType.list_item_reordered,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         entity_type="list_item",
         entity_id=list_id,
         payload={
@@ -684,7 +684,6 @@ async def reorder_items(
         },
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
 
 
 @router.get("/{list_id}/shares", response_model=ResourceAccessResponse)

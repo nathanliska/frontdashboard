@@ -31,7 +31,7 @@ from app.services import permissions
 from app.services.activity import EventType
 from app.services.dashboard_widgets import bind_list_widget, default_widget_size, fit_widget
 from app.services.dashboards import (
-    build_dashboard_event_message,
+    commit_dashboard_event,
     load_widgets,
     to_response,
 )
@@ -40,10 +40,9 @@ from app.services.preferences import (
 )
 from app.services.quota import assert_under_quota, limit_message
 from app.services.shares import (
-    dashboard_fanout,
     load_dashboard_access,
 )
-from app.sse.choreography import ClientIdHeader, commit_and_broadcast
+from app.sse.choreography import ClientIdHeader
 
 router = APIRouter(prefix="/dashboards", tags=["dashboards"])
 
@@ -134,11 +133,12 @@ async def add_widget(
         }
     ]
     dashboard.version += 1
-    event_message = await build_dashboard_event_message(
+    await commit_dashboard_event(
         db,
         event_type=EventType.dashboard_updated,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         payload={
             "widget_id": str(widget.id),
             "widget_type": widget.widget_type,
@@ -150,7 +150,6 @@ async def add_widget(
         },
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     await db.refresh(dashboard)
     widgets = await load_widgets(dashboard.id, db)
     response = to_response(
@@ -221,11 +220,12 @@ async def update_widget(
     # exclude_unset: store exactly the keys the caller sent (extras included — the client spreads
     # {...config} back on update, so dropping them would silently lose data).
     widget.config = validated_config.model_dump(exclude_unset=True)
-    event_message = await build_dashboard_event_message(
+    await commit_dashboard_event(
         db,
         event_type=EventType.dashboard_updated,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         payload={
             "widget_id": str(widget.id),
             "widget_type": widget.widget_type,
@@ -236,7 +236,6 @@ async def update_widget(
         },
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     await db.refresh(widget)
     return WidgetResponseAdapter.validate_python(widget)
 
@@ -275,11 +274,12 @@ async def delete_widget(
     current_layout: list[dict[str, Any]] = dashboard.layout if isinstance(dashboard.layout, list) else []
     dashboard.layout = [item for item in current_layout if item.get("i") != str(widget_id)]
     dashboard.version += 1
-    event_message = await build_dashboard_event_message(
+    await commit_dashboard_event(
         db,
         event_type=EventType.dashboard_updated,
         current_user=current_user,
         dashboard=dashboard,
+        shares=shares,
         payload={
             "widget_id": str(widget.id),
             "widget_type": widget.widget_type,
@@ -288,7 +288,6 @@ async def delete_widget(
         },
         client_id=client_id,
     )
-    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(event_message, dashboard, shares)])
     await db.refresh(dashboard)
     widgets = await load_widgets(dashboard.id, db)
     return to_response(
