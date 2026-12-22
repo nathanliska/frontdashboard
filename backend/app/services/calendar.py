@@ -54,6 +54,8 @@ class ExpandedOccurrence:
     location: str | None
     timezone: str
     all_day: bool
+    start_date: date | None
+    end_date: date | None
     created_by: uuid.UUID
     recurring: bool
     is_exception: bool
@@ -113,6 +115,18 @@ def _build_occurrence(
 
     occurrence_start = override.starts_at if override and override.starts_at is not None else original_start
     occurrence_end = override.ends_at if override and override.ends_at is not None else occurrence_start + duration
+    timezone = override.timezone if override and override.timezone is not None else event.timezone
+    all_day = override.all_day if override and override.all_day is not None else event.all_day
+
+    start_date = end_date = None
+    if all_day and override and override.starts_at is not None:
+        start_date, end_date = covered_days(occurrence_start, occurrence_end, timezone)
+    elif all_day:
+        # Inherited times count days from the event, in its zone: `duration` is a fixed length, so
+        # on a 23-hour day the end instant falls on the day after.
+        first_day, last_day = covered_days(event.starts_at, event.ends_at, event.timezone)
+        start_date = original_start.astimezone(ZoneInfo(event.timezone)).date()
+        end_date = start_date + (last_day - first_day)
 
     return ExpandedOccurrence(
         event_id=event.id,
@@ -122,8 +136,10 @@ def _build_occurrence(
         title=override.title if override and override.title is not None else event.title,
         description=override.description if override and override.description is not None else event.description,
         location=override.location if override and override.location is not None else event.location,
-        timezone=override.timezone if override and override.timezone is not None else event.timezone,
-        all_day=override.all_day if override and override.all_day is not None else event.all_day,
+        timezone=timezone,
+        all_day=all_day,
+        start_date=start_date,
+        end_date=end_date,
         created_by=event.created_by,
         recurring=event.recurrence is not None,
         is_exception=override is not None,
@@ -281,6 +297,16 @@ def _iter_recurrence_starts(event: CalendarEvent, window_start: datetime, window
                 break
 
 
+def covered_days(starts_at: datetime, ends_at: datetime, timezone: str) -> tuple[date, date]:
+    """Return the first and last local days a span touches in `timezone`, both inclusive."""
+    tz = ZoneInfo(timezone)
+    first_day = starts_at.astimezone(tz).date()
+    # An end already at local midnight belongs to the previous day; stepping back keeps it there.
+    # The step is taken in UTC: where midnight is skipped, the end sits at 01:00 local instead.
+    last_day = (ends_at - timedelta(microseconds=1)).astimezone(tz).date()
+    return first_day, max(first_day, last_day)
+
+
 def normalize_all_day_bounds(starts_at: datetime, ends_at: datetime, timezone: str) -> tuple[datetime, datetime]:
     """Snap an all-day event to whole local days.
 
@@ -290,15 +316,7 @@ def normalize_all_day_bounds(starts_at: datetime, ends_at: datetime, timezone: s
     23- or 25-hour DST day still maps to exactly one local day.
     """
     tz = ZoneInfo(timezone)
-    start_local = starts_at.astimezone(tz)
-
-    first_day = start_local.date()
-    # An end already at local midnight belongs to the previous day; stepping back keeps it there.
-    # The step is taken in UTC: where midnight is skipped, the end sits at 01:00 local instead.
-    last_day = (ends_at - timedelta(microseconds=1)).astimezone(tz).date()
-    if last_day < first_day:
-        last_day = first_day
-
+    first_day, last_day = covered_days(starts_at, ends_at, timezone)
     return (
         _local_to_utc(tz, first_day, time.min),
         _local_to_utc(tz, last_day + timedelta(days=1), time.min),

@@ -51,6 +51,35 @@ describe('calendar editor draft utils', () => {
     expect(draft.recurrenceEndsOn).toBe('2026-04-15')
   })
 
+  it("opens an all-day event on its own dates, whatever the viewer's clock says", () => {
+    // Jun 5 in Auckland, repeating until Jun 19 there: earlier dates for most viewers.
+    const draft = createCalendarEditorDraftFromEvent({
+      id: 'e1',
+      dashboard_id: 'd1',
+      title: 'Holiday',
+      description: null,
+      location: null,
+      starts_at: '2026-06-04T12:00:00Z',
+      ends_at: '2026-06-05T12:00:00Z',
+      timezone: 'Pacific/Auckland',
+      all_day: true,
+      start_date: '2026-06-05',
+      end_date: '2026-06-05',
+      created_by: 'u1',
+      updated_by: 'u1',
+      created_at: '2026-04-01T00:00:00Z',
+      updated_at: '2026-04-01T00:00:00Z',
+      recurrence: { frequency: 'daily', interval: 7, until: '2026-06-19T11:59:59Z' },
+      participants: [],
+    })
+
+    expect(draft).toMatchObject({
+      startsAt: '2026-06-05T00:00',
+      endsAt: '2026-06-06T00:00',
+      recurrenceEndsOn: '2026-06-19',
+    })
+  })
+
   it('fills an omitted interval at the network boundary', () => {
     // Arithmetic against an absent interval yields an Invalid Date, which renders as an empty
     // field rather than a wrong one. The contract's default is what makes that unreachable.

@@ -44,18 +44,20 @@ export function dateKey(value: string | Date): string {
   return `${year}-${month}-${day}`
 }
 
-/** Format a bare `YYYY-MM-DD` calendar day (a list item's `due_date`) as e.g. "Jul 25".
+/**
+ * A bare `YYYY-MM-DD` calendar day as this browser's midnight on it, the inverse of `dateKey`.
  *
- * Split by hand instead of `new Date(day)`: that reads a bare date as UTC midnight, so anywhere
- * west of Greenwich it renders as the *previous* day. A due date has no time and no zone, and it
- * has to survive display as the same day the user picked.
+ * Split by hand: `new Date(day)` reads a bare date as UTC midnight, which anywhere west of
+ * Greenwich is the *previous* day.
  */
-export function formatCalendarDay(day: string): string {
+export function parseCalendarDay(day: string): Date {
   const [year, month, dayOfMonth] = day.split('-').map(Number)
-  return new Date(year, month - 1, dayOfMonth).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-  })
+  return new Date(year, month - 1, dayOfMonth)
+}
+
+/** Format a bare `YYYY-MM-DD` calendar day (a list item's `due_date`) as e.g. "Jul 25". */
+export function formatCalendarDay(day: string): string {
+  return DAY_FORMAT.format(parseCalendarDay(day))
 }
 
 export function formatMonthLabel(date: Date): string {
@@ -95,16 +97,13 @@ function formatOccurrenceTime(start: string, end: string, allDay: boolean): stri
   return `${TIME_FORMAT.format(new Date(start))} - ${TIME_FORMAT.format(new Date(end))}`
 }
 
-/**
- * An occurrence's time, or its dates when it runs past one day.
- *
- * Days are the viewer's, as they are where the grid places the occurrence — so the text never
- * says one day while the event sits on two.
- */
-export function formatOccurrenceSpan(start: string, end: string, allDay: boolean): string {
-  if (!spansDays(start, end)) return formatOccurrenceTime(start, end, allDay)
+/** An occurrence's time, or its dates when it runs past one day. */
+export function formatOccurrenceSpan(occurrence: CalendarOccurrence): string {
+  const { occurrence_start: start, occurrence_end: end, all_day: allDay } = occurrence
+  if (!isMultiDayOccurrence(occurrence)) return formatOccurrenceTime(start, end, allDay)
   if (allDay) {
-    return `${DAY_FORMAT.format(new Date(start))} - ${DAY_FORMAT.format(lastCoveredDay(end))}`
+    const { first, last } = occurrenceDays(occurrence)
+    return `${formatCalendarDay(first)} - ${formatCalendarDay(last)}`
   }
   return `${DATE_TIME_FORMAT.format(new Date(start))} - ${DATE_TIME_FORMAT.format(new Date(end))}`
 }
@@ -148,10 +147,11 @@ export function calendarOccurrenceCellPrefix(
   }
 
   const dayId = dateKey(day)
-  if (dayId === dateKey(occurrence.occurrence_start)) {
+  const { first, last } = occurrenceDays(occurrence)
+  if (dayId === first) {
     return `${variant === 'compact' ? 'Start' : 'Starts'} ${formatCellTime(occurrence.occurrence_start, variant)}`
   }
-  if (dayId === dateKey(lastCoveredDay(occurrence.occurrence_end))) {
+  if (dayId === last) {
     return `${variant === 'compact' ? 'End' : 'Ends'} ${formatCellTime(occurrence.occurrence_end, variant)}`
   }
   return variant === 'compact' ? 'Cont.' : 'Continues'
@@ -169,11 +169,7 @@ export function formatCalendarOccurrenceCellTitle(
     )}`
   }
 
-  return `${formatCalendarOccurrenceCellLabel(occurrence, day)} (${formatOccurrenceSpan(
-    occurrence.occurrence_start,
-    occurrence.occurrence_end,
-    occurrence.all_day,
-  )})`
+  return `${formatCalendarOccurrenceCellLabel(occurrence, day)} (${formatOccurrenceSpan(occurrence)})`
 }
 
 export function toLocalInputValue(date: Date): string {
@@ -193,28 +189,38 @@ export function defaultLocalDateTime(hoursFromNow: number): string {
 }
 
 export function occursOnDate(occurrence: CalendarOccurrence, day: Date): boolean {
-  const start = new Date(occurrence.occurrence_start)
-  const end = new Date(occurrence.occurrence_end)
-  const dayStart = startOfDay(day)
-  const dayEnd = addDays(dayStart, 1)
-  return start < dayEnd && end > dayStart
+  const { first, last } = occurrenceDays(occurrence)
+  const dayId = dateKey(day)
+  return first <= dayId && dayId <= last
 }
 
 /**
- * The last instant an occurrence covers. Its end is exclusive — a one-day all-day event ends at the
- * next midnight, and a timed event may end exactly on one — so day math must use this instead.
+ * The first and last calendar days an occurrence covers, as inclusive `YYYY-MM-DD` keys.
+ *
+ * An all-day event's are its own dates, the same for everyone; a timed event's are the viewer's.
+ * Placement, badges, labels and sorting all read days from here, so they cannot disagree.
  */
-export function lastCoveredDay(end: string): Date {
-  return new Date(Date.parse(end) - 1)
+export function occurrenceDays(occurrence: CalendarOccurrence): { first: string; last: string } {
+  if (occurrence.start_date && occurrence.end_date) {
+    return { first: occurrence.start_date, last: occurrence.end_date }
+  }
+  return {
+    first: dateKey(occurrence.occurrence_start),
+    // The end is exclusive, and may sit exactly on a midnight.
+    last: dateKey(new Date(Date.parse(occurrence.occurrence_end) - 1)),
+  }
 }
 
-/** Whether the last instant covered falls on a later local day than the start. */
-export function spansDays(start: string, end: string): boolean {
-  return dateKey(start) !== dateKey(lastCoveredDay(end))
+/** Where an occurrence sorts on this viewer's calendar: an all-day one leads its first day. */
+export function occurrenceSortTime(occurrence: CalendarOccurrence): number {
+  return occurrence.start_date
+    ? parseCalendarDay(occurrence.start_date).getTime()
+    : Date.parse(occurrence.occurrence_start)
 }
 
 export function isMultiDayOccurrence(occurrence: CalendarOccurrence): boolean {
-  return spansDays(occurrence.occurrence_start, occurrence.occurrence_end)
+  const { first, last } = occurrenceDays(occurrence)
+  return first !== last
 }
 
 export function occurrencesForDate(

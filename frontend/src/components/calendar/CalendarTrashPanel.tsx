@@ -4,7 +4,7 @@ import { apiGetEventTrash, type EventTrashCursor, type TrashedEvent } from '../.
 import { purgeCalendarEvent, restoreCalendarEvent } from '../../resources/calendarData'
 import { confirm } from '../../stores/confirm'
 import { toast } from '../../stores/toast'
-import { formatHeadingDate } from '../../utils/calendar/calendarUtils'
+import { formatHeadingDate, parseCalendarDay } from '../../utils/calendar/calendarUtils'
 
 /**
  * The calendar's trash: deleted events still inside the retention window.
@@ -129,7 +129,9 @@ export function CalendarTrashPanel({ dashboardId }: { dashboardId: string | null
             <div className="min-w-0">
               <p className="truncate text-sm text-zinc-200">{entry.title}</p>
               <p className="text-xs text-zinc-500">
-                {formatHeadingDate(new Date(entry.starts_at))}
+                {formatHeadingDate(
+                  entry.start_date ? parseCalendarDay(entry.start_date) : entry.starts_at,
+                )}
                 {entry.recurring ? ' · repeats' : ''} · deleted{' '}
                 {new Date(entry.deleted_at).toLocaleDateString()} · removed{' '}
                 {new Date(entry.purge_at).toLocaleDateString()}

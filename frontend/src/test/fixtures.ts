@@ -128,6 +128,26 @@ export function deferred<T>() {
   return { promise, resolve, reject }
 }
 
+/** An all-day occurrence as a viewer six hours ahead of its creator receives it. */
+export function makeForeignAllDay(
+  startDate: string,
+  endDate: string,
+  overrides: Partial<CalendarOccurrence> = {},
+): CalendarOccurrence {
+  const [startYear, startMonth, startDay] = startDate.split('-').map(Number)
+  const [endYear, endMonth, endDay] = endDate.split('-').map(Number)
+  const start = new Date(startYear, startMonth - 1, startDay, 6).toISOString()
+  return makeOccurrence({
+    occurrence_start: start,
+    occurrence_end: new Date(endYear, endMonth - 1, endDay + 1, 6).toISOString(),
+    original_start: start,
+    all_day: true,
+    start_date: startDate,
+    end_date: endDate,
+    ...overrides,
+  })
+}
+
 export function makeOccurrence(overrides: Partial<CalendarOccurrence> = {}): CalendarOccurrence {
   return {
     event_id: 'event-1',

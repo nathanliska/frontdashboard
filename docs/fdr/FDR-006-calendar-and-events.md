@@ -59,8 +59,14 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
   The step is taken in UTC: where clocks skip local midnight (Santiago, Havana), the end sits at
   01:00, and stepping back in local time would keep that day.
   Displayed, an all-day event spanning days names them ("Sep 23 - Sep 27", the last covered day,
-  not the exclusive end); one covering a single day reads "All day". Days are the viewer's, as the
-  grid places them; reading them on the event's own clock is TODO #67.
+  not the exclusive end); one covering a single day reads "All day".
+- **An all-day event is on the same dates for everyone.** Its days are read in its own timezone, by
+  the server, which sends them as `start_date` and `end_date` (inclusive, null for a timed event).
+  Placement, badges, labels, sorting, the trash and the editor all use those, so September 5 made in
+  New York is September 5 in Paris. A timed event's days stay the viewer's. A listing window is
+  still a pair of instants, so a client drops an all-day event whose dates fall outside its days;
+  zones about a day apart can miss one at the window's edge. A series counts its days from the
+  event rather than from an occurrence's end, which a 23-hour day would push into the next.
 - **Recurrence with overrides.** A recurring event expands into occurrences over a requested window
   (max 366 days); individual occurrences can be overridden or cancelled.
 - **Midnight correctness.** Day-dependent views re-derive "today" at local midnight (DST-safe) and on

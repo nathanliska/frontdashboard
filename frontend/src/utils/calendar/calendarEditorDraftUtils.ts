@@ -47,18 +47,26 @@ export function createDefaultCalendarEditorDraft(baseDate?: Date): CalendarEdito
 }
 
 export function createCalendarEditorDraftFromEvent(event: CalendarEvent): CalendarEditorDraft {
+  // An all-day event opens on its own dates; read as instants, its midnights fall on the viewer's
+  // clock at another hour, and saving would store the wrong days.
+  const startsAt = event.start_date ? `${event.start_date}T00:00` : event.starts_at
+  const endsAt = event.end_date ? exclusiveAllDayEnd(event.end_date) : event.ends_at
   return {
     title: event.title,
     description: event.description ?? '',
     eventLocation: event.location ?? '',
-    startsAt: toLocalDateTimeInput(event.starts_at),
-    endsAt: toLocalDateTimeInput(event.ends_at),
+    startsAt: toLocalDateTimeInput(startsAt),
+    endsAt: toLocalDateTimeInput(endsAt),
     allDay: event.all_day,
     recurrenceMode: event.recurrence?.frequency ?? 'none',
     recurrenceInterval: String(event.recurrence?.interval ?? 1),
-    recurrenceWeekdays: getInitialWeeklySelection(event.starts_at, event.recurrence),
+    recurrenceWeekdays: getInitialWeeklySelection(startsAt, event.recurrence),
     recurrenceEndsOn: event.recurrence
-      ? deriveRecurrenceEndDate(event.starts_at, event.recurrence)
+      ? deriveRecurrenceEndDate(
+          startsAt,
+          event.recurrence,
+          event.all_day ? event.timezone : undefined,
+        )
       : '',
     participants: event.participants.map((participant) => participant.user_id),
   }
@@ -167,8 +175,16 @@ function getInitialWeeklySelection(startsAt: string, recurrence: RecurrenceRule 
   return recurrence?.frequency === 'weekly' ? [toMondayWeekday(new Date(startsAt).getDay())] : []
 }
 
-function deriveRecurrenceEndDate(startsAt: string, recurrence: RecurrenceRule): string {
-  if (recurrence.until) return toLocalDateInput(recurrence.until)
+/** The date a rule stops on, reading its `until` in `timeZone`, or the viewer's when omitted. */
+function deriveRecurrenceEndDate(
+  startsAt: string,
+  recurrence: RecurrenceRule,
+  timeZone?: string,
+): string {
+  // Swedish is the locale that writes a date as `YYYY-MM-DD`.
+  if (recurrence.until) {
+    return new Date(recurrence.until).toLocaleDateString('sv-SE', { timeZone })
+  }
   if (!recurrence.count || recurrence.count <= 1) return ''
 
   const date = new Date(startsAt)

@@ -281,6 +281,15 @@ async def test_creating_an_all_day_event_snaps_it_to_whole_local_days(auth_clien
     # Midnight New York on the 25th is 04:00Z; the exclusive end is midnight on the 26th.
     assert event["starts_at"] == "2026-07-25T04:00:00Z"
     assert event["ends_at"] == "2026-07-26T04:00:00Z"
+    assert (event["start_date"], event["end_date"]) == ("2026-07-25", "2026-07-25")
+
+    window = {"window_start": "2026-07-25T00:00:00Z", "window_end": "2026-07-26T00:00:00Z"}
+    [occurrence] = (await auth_client.get("/api/calendar/events", params=window)).json()
+    assert (occurrence["start_date"], occurrence["end_date"]) == ("2026-07-25", "2026-07-25")
+
+    await auth_client.delete(f"/api/calendar/events/{event['id']}")
+    [trashed] = (await auth_client.get("/api/calendar/events/trash")).json()["items"]
+    assert trashed["start_date"] == "2026-07-25"
 
 
 async def test_flipping_an_existing_event_to_all_day_snaps_it_too(auth_client: AsyncClient) -> None:

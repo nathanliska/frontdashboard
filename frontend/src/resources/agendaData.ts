@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { CalendarOccurrence } from '../api/calendar'
-import type { CalendarEventParticipantResponse } from '../api/generated/contract'
 import type { ListItem, ListSummary } from '../api/lists'
 import { useLocalToday } from '../hooks/useLocalDay'
 import type { ResourceEvent, SseEvent } from '../hooks/useSSE'
-import { addDays, dateKey, startOfDay } from '../utils/calendar/calendarUtils'
+import {
+  addDays,
+  dateKey,
+  occurrenceDays,
+  occurrenceSortTime,
+  startOfDay,
+} from '../utils/calendar/calendarUtils'
 import { fetchDashboardLists } from './dashboardListsBatch'
 import { resetOccurrences, useOccurrences } from './occurrenceStore'
 import { registerResourceReset } from './resetRegistry'
@@ -15,11 +20,7 @@ export type AgendaItem =
       id: string
       type: 'event'
       title: string
-      startsAt: string
-      endsAt: string
-      allDay: boolean
-      recurring: boolean
-      participants: CalendarEventParticipantResponse[]
+      occurrence: CalendarOccurrence
     }
   | {
       id: string
@@ -31,6 +32,9 @@ export type AgendaItem =
       priority: ListItem['priority']
       status: 'overdue' | 'today'
     }
+
+/** Today and the week after it. */
+const AGENDA_DAYS = 8
 
 type AgendaScope = {
   dashboardId: string
@@ -55,9 +59,9 @@ function compareAgendaItems(a: AgendaItem, b: AgendaItem): number {
   const rankDelta = rank(a) - rank(b)
   if (rankDelta !== 0) return rankDelta
 
-  const aTime = a.type === 'event' ? new Date(a.startsAt).getTime() : new Date(a.dueDate).getTime()
-  const bTime = b.type === 'event' ? new Date(b.startsAt).getTime() : new Date(b.dueDate).getTime()
-  return aTime - bTime
+  const time = (item: AgendaItem) =>
+    item.type === 'event' ? occurrenceSortTime(item.occurrence) : new Date(item.dueDate).getTime()
+  return time(a) - time(b)
 }
 
 function occurrenceToAgendaItem(occurrence: CalendarOccurrence): AgendaItem {
@@ -65,11 +69,7 @@ function occurrenceToAgendaItem(occurrence: CalendarOccurrence): AgendaItem {
     id: `event:${occurrence.event_id}:${occurrence.original_start}`,
     type: 'event',
     title: occurrence.title,
-    startsAt: occurrence.occurrence_start,
-    endsAt: occurrence.occurrence_end,
-    allDay: occurrence.all_day,
-    recurring: occurrence.recurring,
-    participants: occurrence.participants,
+    occurrence,
   }
 }
 
@@ -196,13 +196,21 @@ async function fetchAgendaReminders(scope: AgendaScope): Promise<AgendaItem[]> {
 
 function mergeAgendaState(
   occurrences: CalendarOccurrence[] | null,
+  today: Date,
   remindersState: ScopedQueryState<AgendaItem[]>,
   occurrencesLoading: boolean,
   occurrencesError: Error | null,
 ): ScopedQueryState<AgendaItem[]> {
+  // An all-day event made in another timezone can overlap the window from a day outside it.
+  const firstDay = dateKey(today)
+  const lastDay = dateKey(addDays(today, AGENDA_DAYS - 1))
+  const inAgenda = (occurrence: CalendarOccurrence) => {
+    const { first, last } = occurrenceDays(occurrence)
+    return first <= lastDay && firstDay <= last
+  }
   const data =
     occurrences && remindersState.data
-      ? [...remindersState.data, ...occurrences.map(occurrenceToAgendaItem)].sort(
+      ? [...remindersState.data, ...occurrences.filter(inAgenda).map(occurrenceToAgendaItem)].sort(
           compareAgendaItems,
         )
       : null
@@ -225,7 +233,7 @@ export function useAgendaItems(dashboardId: string | null) {
   // time, so they still need the explicit nudge — keyed by day, so only a rollover fires it.
   const today = useLocalToday()
   const agendaWindow = useMemo(
-    () => ({ start: today.toISOString(), end: addDays(today, 8).toISOString() }),
+    () => ({ start: today.toISOString(), end: addDays(today, AGENDA_DAYS).toISOString() }),
     [today],
   )
   const previousDay = useRef(dateKey(today))
@@ -244,6 +252,7 @@ export function useAgendaItems(dashboardId: string | null) {
     () => ({
       ...mergeAgendaState(
         occurrences.loaded ? occurrences.data : null,
+        today,
         remindersState,
         occurrences.loading,
         occurrences.error,
@@ -254,7 +263,7 @@ export function useAgendaItems(dashboardId: string | null) {
         remindersState.refetch()
       },
     }),
-    [occurrences, remindersState],
+    [occurrences, remindersState, today],
   )
 }
 
