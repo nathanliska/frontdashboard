@@ -35,7 +35,7 @@ trap cleanup EXIT
 echo "Restore rehearsal: $(basename "$DUMP") ($(du -h "$DUMP" | cut -f1))"
 echo
 
-docker run -d --rm --name "$CONTAINER" -p "$PORT:5432" \
+docker run -d --rm --name "$CONTAINER" -p "127.0.0.1:$PORT:5432" \
     -e POSTGRES_USER="$PGUSER" -e POSTGRES_PASSWORD=rehearsal -e POSTGRES_DB="$PGDB" \
     -v "$(cd "$(dirname "$DUMP")" && pwd)/$(basename "$DUMP")":/dump:ro \
     "$PG_IMAGE" >/dev/null
@@ -55,10 +55,13 @@ if ! ready; then
 fi
 
 echo "Restoring..."
+# Any restore error stops the rehearsal: a dump that only half loads is not a backup. The gzip pipe
+# runs here rather than in the container so pipefail sees a truncated file even if psql succeeds.
+PSQL=(psql -X -q -v ON_ERROR_STOP=1 -U "$PGUSER" -d "$PGDB")
 case "$DUMP" in
-    *.gz)  docker exec "$CONTAINER" sh -c "gunzip -c /dump | psql -q -U $PGUSER -d $PGDB" >/dev/null ;;
-    *.sql) docker exec "$CONTAINER" sh -c "psql -q -U $PGUSER -d $PGDB -f /dump" >/dev/null ;;
-    *)     docker exec "$CONTAINER" pg_restore -U "$PGUSER" -d "$PGDB" --no-owner --no-privileges /dump >/dev/null ;;
+    *.gz)  gunzip -c "$DUMP" | docker exec -i "$CONTAINER" "${PSQL[@]}" >/dev/null ;;
+    *.sql) docker exec "$CONTAINER" "${PSQL[@]}" -f /dump >/dev/null ;;
+    *)     docker exec "$CONTAINER" pg_restore --exit-on-error -U "$PGUSER" -d "$PGDB" --no-owner --no-privileges /dump >/dev/null ;;
 esac
 echo
 
@@ -86,7 +89,7 @@ fi
 # 3. The real test: models against the restored schema. A correct stamp over a damaged schema
 #    passes assertion 2 and fails here, which is the whole reason this runs.
 if (cd "$REPO_ROOT/backend" \
-    && DATABASE_URL="postgresql+asyncpg://$PGUSER:rehearsal@localhost:$PORT/$PGDB" \
+    && DATABASE_URL="postgresql+asyncpg://$PGUSER:rehearsal@127.0.0.1:$PORT/$PGDB" \
        uv run alembic check >/dev/null 2>&1); then
     pass "alembic check — models match the restored schema"
 else
