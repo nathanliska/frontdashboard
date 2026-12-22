@@ -40,6 +40,7 @@ from app.services.calendar import (
     ExpansionBudget,
     assert_expandable,
     build_overridden_occurrence,
+    covered_days,
     expand_event_occurrences,
     normalize_all_day_bounds,
 )
@@ -126,6 +127,7 @@ async def _participants_by_event(
 
 
 def _event_response(event: CalendarEvent, participants: list[CalendarEventParticipantResponse]) -> CalendarEventResponse:
+    start_date, end_date = covered_days(event.starts_at, event.ends_at, event.timezone) if event.all_day else (None, None)
     return CalendarEventResponse(
         id=event.id,
         dashboard_id=event.dashboard_id,
@@ -136,6 +138,8 @@ def _event_response(event: CalendarEvent, participants: list[CalendarEventPartic
         ends_at=event.ends_at,
         timezone=event.timezone,
         all_day=event.all_day,
+        start_date=start_date,
+        end_date=end_date,
         created_by=event.created_by,
         updated_by=event.updated_by,
         recurrence=RecurrenceRule.model_validate(event.recurrence) if event.recurrence else None,
@@ -156,6 +160,8 @@ def _occurrence_response(occurrence, participants: list[CalendarEventParticipant
         location=occurrence.location,
         timezone=occurrence.timezone,
         all_day=occurrence.all_day,
+        start_date=occurrence.start_date,
+        end_date=occurrence.end_date,
         created_by=occurrence.created_by,
         recurring=occurrence.recurring,
         is_exception=occurrence.is_exception,
@@ -424,6 +430,7 @@ async def event_trash(
                 dashboard_id=event.dashboard_id,
                 title=event.title,
                 starts_at=event.starts_at,
+                start_date=covered_days(event.starts_at, event.ends_at, event.timezone)[0] if event.all_day else None,
                 recurring=event.recurrence is not None,
                 deleted_at=event.deleted_at,
                 purge_at=event.deleted_at + retention,

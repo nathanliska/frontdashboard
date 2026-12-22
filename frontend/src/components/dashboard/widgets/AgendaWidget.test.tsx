@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgendaItem } from '../../../resources/agendaData'
+import { makeForeignAllDay, makeOccurrence } from '../../../test/fixtures'
 import { AgendaWidget } from './AgendaWidget'
 
 const agenda = vi.hoisted(() => ({ items: [] as AgendaItem[] }))
@@ -19,11 +20,7 @@ function event(
     id,
     type: 'event',
     title,
-    startsAt,
-    endsAt: startsAt,
-    allDay: false,
-    recurring: false,
-    participants: [],
+    occurrence: makeOccurrence({ occurrence_start: startsAt, occurrence_end: startsAt }),
   }
 }
 
@@ -75,16 +72,17 @@ describe('AgendaWidget', () => {
     vi.setSystemTime(new Date(2026, 8, 16, 12))
     const midnight = (date: number) => new Date(2026, 8, date)
     const trip = (id: string, from: number, to: number): AgendaItem => ({
-      ...event(id, `Trip ${id}`, midnight(from).toISOString()),
-      endsAt: midnight(to).toISOString(),
-      allDay: true,
+      id,
+      type: 'event',
+      title: `Trip ${id}`,
+      occurrence: makeForeignAllDay(`2026-09-${from}`, `2026-09-${to}`),
     })
     const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
     const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
     try {
-      // Running since yesterday; starting in two days; and one that ended at today's midnight,
-      // which the exclusive end keeps off today.
-      renderWith([trip('a', 15, 18), trip('b', 18, 21), trip('c', 13, 16)])
+      // Running since yesterday; starting in two days; and one that ended yesterday, though its
+      // last hours reach into today on this clock.
+      renderWith([trip('a', 15, 17), trip('b', 18, 20), trip('c', 13, 15)])
 
       expect(
         screen.getByText(`Today · ${day.format(midnight(15))} - ${day.format(midnight(17))}`),

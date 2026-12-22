@@ -40,13 +40,13 @@ export type CalendarEventParticipantResponse = z.infer<typeof CalendarEventParti
 export const CalendarEventParticipantResponse = z.object({ display_name: z.string(), user_id: z.uuid() }).catchall(z.unknown());
 
 export type CalendarEventResponse = z.infer<typeof CalendarEventResponse>;
-export const CalendarEventResponse = z.object({ all_day: z.boolean(), created_at: z.iso.datetime(), created_by: z.uuid(), dashboard_id: z.uuid(), description: z.string().nullable(), ends_at: z.iso.datetime(), id: z.uuid(), location: z.string().nullable(), participants: z.array(CalendarEventParticipantResponse).default([]), recurrence: RecurrenceRule.nullable(), starts_at: z.iso.datetime(), timezone: z.string(), title: z.string(), updated_at: z.iso.datetime(), updated_by: z.uuid() }).catchall(z.unknown());
+export const CalendarEventResponse = z.object({ all_day: z.boolean(), created_at: z.iso.datetime(), created_by: z.uuid(), dashboard_id: z.uuid(), description: z.string().nullable(), end_date: z.iso.date().nullable().optional(), ends_at: z.iso.datetime(), id: z.uuid(), location: z.string().nullable(), participants: z.array(CalendarEventParticipantResponse).default([]), recurrence: RecurrenceRule.nullable(), start_date: z.iso.date().nullable().optional(), starts_at: z.iso.datetime(), timezone: z.string(), title: z.string(), updated_at: z.iso.datetime(), updated_by: z.uuid() }).catchall(z.unknown());
 
 export type CalendarEventUpdate = z.infer<typeof CalendarEventUpdate>;
 export const CalendarEventUpdate = z.object({ all_day: z.boolean().nullable(), description: z.string().max(5000).nullable(), ends_at: z.iso.datetime().nullable(), location: z.string().max(200).nullable(), participants: z.array(z.uuid()).max(50).nullable(), recurrence: RecurrenceRule.nullable(), starts_at: z.iso.datetime().nullable(), timezone: z.string().min(1).max(100).nullable(), title: z.string().min(1).max(200).nullable() }).partial().catchall(z.unknown());
 
 export type CalendarOccurrenceResponse = z.infer<typeof CalendarOccurrenceResponse>;
-export const CalendarOccurrenceResponse = z.object({ all_day: z.boolean(), created_by: z.uuid(), description: z.string().nullable(), event_id: z.uuid(), is_exception: z.boolean(), location: z.string().nullable(), occurrence_end: z.iso.datetime(), occurrence_start: z.iso.datetime(), original_start: z.iso.datetime(), participants: z.array(CalendarEventParticipantResponse).default([]), recurring: z.boolean(), timezone: z.string(), title: z.string() }).catchall(z.unknown());
+export const CalendarOccurrenceResponse = z.object({ all_day: z.boolean(), created_by: z.uuid(), description: z.string().nullable(), end_date: z.iso.date().nullable().optional(), event_id: z.uuid(), is_exception: z.boolean(), location: z.string().nullable(), occurrence_end: z.iso.datetime(), occurrence_start: z.iso.datetime(), original_start: z.iso.datetime(), participants: z.array(CalendarEventParticipantResponse).default([]), recurring: z.boolean(), start_date: z.iso.date().nullable().optional(), timezone: z.string(), title: z.string() }).catchall(z.unknown());
 
 export type CalendarOccurrenceMutationResponse = z.infer<typeof CalendarOccurrenceMutationResponse>;
 export const CalendarOccurrenceMutationResponse = z.object({ cancelled: z.boolean(), occurrence: CalendarOccurrenceResponse.nullable().optional() }).catchall(z.unknown());
@@ -268,7 +268,7 @@ export type TrashedEventCursor = z.infer<typeof TrashedEventCursor>;
 export const TrashedEventCursor = z.object({ deleted_at: z.iso.datetime(), id: z.uuid() }).catchall(z.unknown());
 
 export type TrashedEventSummary = z.infer<typeof TrashedEventSummary>;
-export const TrashedEventSummary = z.object({ dashboard_id: z.uuid(), deleted_at: z.iso.datetime(), id: z.uuid(), purge_at: z.iso.datetime(), recurring: z.boolean(), starts_at: z.iso.datetime(), title: z.string() }).catchall(z.unknown());
+export const TrashedEventSummary = z.object({ dashboard_id: z.uuid(), deleted_at: z.iso.datetime(), id: z.uuid(), purge_at: z.iso.datetime(), recurring: z.boolean(), start_date: z.iso.date().nullable().optional(), starts_at: z.iso.datetime(), title: z.string() }).catchall(z.unknown());
 
 export type TrashedEventPage = z.infer<typeof TrashedEventPage>;
 export const TrashedEventPage = z.object({ items: z.array(TrashedEventSummary), next_cursor: TrashedEventCursor.nullable().optional() }).catchall(z.unknown());

@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -133,6 +133,9 @@ class CalendarEventResponse(BaseModel):
     ends_at: datetime
     timezone: str
     all_day: bool
+    # The days an all-day event covers in its own timezone, both inclusive; null when it is timed.
+    start_date: date | None = None
+    end_date: date | None = None
     created_by: uuid.UUID
     updated_by: uuid.UUID
     recurrence: RecurrenceRule | None
@@ -151,6 +154,9 @@ class CalendarOccurrenceResponse(BaseModel):
     location: str | None
     timezone: str
     all_day: bool
+    # The days an all-day event covers in its own timezone, both inclusive; null when it is timed.
+    start_date: date | None = None
+    end_date: date | None = None
     created_by: uuid.UUID
     recurring: bool
     is_exception: bool
@@ -170,6 +176,8 @@ class TrashedEventSummary(BaseModel):
     dashboard_id: uuid.UUID
     title: str
     starts_at: datetime
+    # Set for an all-day event, whose date is its own timezone's rather than the reader's.
+    start_date: date | None = None
     recurring: bool
     deleted_at: datetime
     purge_at: datetime

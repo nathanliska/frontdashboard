@@ -5,7 +5,11 @@ import type { CalendarOccurrence } from '../api/calendar'
 import type { ListDetail, ListItem, ListSummary } from '../api/lists'
 import type { SseEvent } from '../hooks/useSSE'
 import { bumpSessionGeneration } from '../stores/sessionGeneration'
-import { makeListItem as baseListItem, makeListSummary as baseListSummary } from '../test/fixtures'
+import {
+  makeListItem as baseListItem,
+  makeListSummary as baseListSummary,
+  makeForeignAllDay,
+} from '../test/fixtures'
 import { handleAgendaResourceEvent, resetAgendaData, useAgendaItems } from './agendaData'
 import { handleCalendarResourceEvent } from './calendarData'
 import {
@@ -196,6 +200,26 @@ describe('agendaData', () => {
     expect(apiListOccurrences).toHaveBeenCalledTimes(2)
     expect(apiGetListDetails).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Buy milk')).toBeInTheDocument()
+  })
+
+  it("leaves out an all-day event whose own dates are outside the agenda's days", async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 5, 12))
+    try {
+      // Yesterday's still overlaps the first hours of today on this clock.
+      apiListOccurrences.mockResolvedValue([
+        makeForeignAllDay('2026-09-04', '2026-09-04', { event_id: 'e1', title: 'Yesterday' }),
+        makeForeignAllDay('2026-09-05', '2026-09-05', { event_id: 'e2', title: 'Today' }),
+      ])
+      apiGetListDetails.mockResolvedValue([])
+
+      render(<AgendaProbe />)
+
+      await screen.findByText('Today')
+      expect(screen.queryByText('Yesterday')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('refetches the agenda when the local day rolls over, but not on mount', async () => {

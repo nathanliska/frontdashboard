@@ -33,6 +33,7 @@ def _event(
     recurrence: dict | None = None,
     timezone: str = "UTC",
     title: str = "Event",
+    all_day: bool = False,
 ) -> CalendarEvent:
     actor = uuid.uuid4()
     return CalendarEvent(
@@ -46,7 +47,7 @@ def _event(
         starts_at=starts_at,
         ends_at=ends_at,
         timezone=timezone,
-        all_day=False,
+        all_day=all_day,
         recurrence=recurrence,
     )
 
@@ -415,6 +416,49 @@ def test_every_serialized_datetime_is_utc_z_form() -> None:
         body = json.loads(CalendarOccurrenceResponse.model_validate(occurrence, from_attributes=True).model_dump_json())
         for field in ("occurrence_start", "occurrence_end", "original_start"):
             assert body[field].endswith("Z"), f"{field} serialized as {body[field]}, which the client rejects"
+
+
+def test_an_all_day_series_covers_the_same_number_of_days_across_a_clock_change() -> None:
+    """Occurrences repeat a fixed duration, so on a 23-hour day the end instant lands on the next one."""
+    event = _event(
+        starts_at=_utc("2026-03-07T05:00:00+00:00"),  # midnight America/New_York, EST
+        ends_at=_utc("2026-03-08T05:00:00+00:00"),
+        recurrence={"frequency": "daily", "interval": 1},
+        timezone="America/New_York",
+        all_day=True,
+    )
+
+    occurrences = expand_event_occurrences(event, {}, _utc("2026-03-07T05:00:00+00:00"), _utc("2026-03-09T04:00:00+00:00"))
+    days = [(str(occurrence.start_date), str(occurrence.end_date)) for occurrence in occurrences]
+    assert days == [("2026-03-07", "2026-03-07"), ("2026-03-08", "2026-03-08")]
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        pytest.param({"title": "Renamed"}, ("2026-07-05", "2026-07-06"), id="inherited-times"),
+        # Inherited times are midnights in the event's zone, whatever zone the edit names.
+        pytest.param({"timezone": "Asia/Tokyo"}, ("2026-07-05", "2026-07-06"), id="zone-only"),
+        pytest.param(
+            {"starts_at": _utc("2026-07-07T15:00:00+00:00"), "ends_at": _utc("2026-07-08T15:00:00+00:00"), "timezone": "Asia/Tokyo"},
+            ("2026-07-08", "2026-07-08"),
+            id="retimed",
+        ),
+        pytest.param({"all_day": False}, (None, None), id="made-timed"),
+    ],
+)
+def test_an_edited_all_day_occurrence_names_the_days_it_covers(changes: dict, expected: tuple) -> None:
+    start = _utc("2026-07-05T04:00:00+00:00")  # midnight America/New_York, EDT
+    event = _event(
+        starts_at=start,
+        ends_at=start + timedelta(days=2),
+        recurrence={"frequency": "weekly", "interval": 1, "by_weekday": [6], "count": 1},
+        timezone="America/New_York",
+        all_day=True,
+    )
+
+    [occurrence] = expand_event_occurrences(event, {start: _override(start, **changes)}, start, start + timedelta(days=7))
+    assert (occurrence.start_date and str(occurrence.start_date), occurrence.end_date and str(occurrence.end_date)) == expected
 
 
 @pytest.mark.parametrize("frequency", ["daily", "weekly", "monthly", "yearly"])

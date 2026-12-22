@@ -27,11 +27,7 @@ export function OccurrenceCard({
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-zinc-400">
             <span className="flex items-center gap-1.5">
               <Clock3 size={12} className="shrink-0 text-zinc-600" />
-              {formatOccurrenceSpan(
-                occurrence.occurrence_start,
-                occurrence.occurrence_end,
-                occurrence.all_day,
-              )}
+              {formatOccurrenceSpan(occurrence)}
             </span>
             {occurrence.location && (
               <span className="flex min-w-0 items-center gap-1.5">

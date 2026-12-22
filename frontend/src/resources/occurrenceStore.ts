@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { apiListOccurrences, type CalendarOccurrence } from '../api/calendar'
+import { occurrenceSortTime } from '../utils/calendar/calendarUtils'
 import { registerResourceReset } from './resetRegistry'
 
 /**
@@ -130,8 +131,8 @@ function publish(entry: Entry, patch: Partial<OccurrenceState>): void {
 }
 
 function republishOccurrences(entry: Entry): void {
-  const occurrences = [...entry.byKey.values()].sort((a, b) =>
-    a.occurrence_start.localeCompare(b.occurrence_start),
+  const occurrences = [...entry.byKey.values()].sort(
+    (a, b) => occurrenceSortTime(a) - occurrenceSortTime(b),
   )
   publish(entry, { occurrences })
 }

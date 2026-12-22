@@ -30,7 +30,6 @@ function makeEntry(overrides = {}) {
     dashboard_id: 'dash-1',
     title: 'Bin day',
     starts_at: '2026-08-14T09:00:00Z',
-    all_day: false,
     recurring: false,
     deleted_at: '2026-08-14T10:00:00Z',
     purge_at: '2026-09-13T10:00:00Z',
@@ -53,6 +52,14 @@ describe('CalendarTrashPanel', () => {
     apiGetEventTrash.mockResolvedValue(page([makeEntry()]))
     restoreCalendarEvent.mockResolvedValue(true)
     purgeCalendarEvent.mockResolvedValue(true)
+  })
+
+  it("names an all-day event's own date, not the viewer's", async () => {
+    // An instant days away from the date, so no test machine's timezone can make them agree.
+    apiGetEventTrash.mockResolvedValue(page([makeEntry({ start_date: '2026-08-20' })]))
+    render(<CalendarTrashPanel dashboardId="dash-1" />)
+
+    expect(await screen.findByText(/August 20/)).toBeInTheDocument()
   })
 
   it('restores an event and drops it from the list', async () => {

@@ -68,13 +68,7 @@ export const DayCalendarWidget = memo(function DayCalendarWidget({
               </div>
               <div className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-500">
                 <Clock3 size={11} className="shrink-0" />
-                <span className="truncate">
-                  {formatOccurrenceSpan(
-                    occurrence.occurrence_start,
-                    occurrence.occurrence_end,
-                    occurrence.all_day,
-                  )}
-                </span>
+                <span className="truncate">{formatOccurrenceSpan(occurrence)}</span>
               </div>
             </article>
           ))}

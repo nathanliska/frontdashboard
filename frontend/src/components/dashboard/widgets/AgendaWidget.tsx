@@ -4,8 +4,8 @@ import { useAgendaItems } from '../../../resources/agendaData'
 import {
   dateKey,
   formatOccurrenceSpan,
-  lastCoveredDay,
-  spansDays,
+  occurrenceDays,
+  parseCalendarDay,
 } from '../../../utils/calendar/calendarUtils'
 import { cn } from '../../../utils/shared/cn'
 import { ParticipantDots } from '../../calendar/ParticipantDots'
@@ -16,7 +16,7 @@ const MAX_ITEMS = 10
 function isToday(item: AgendaItem): boolean {
   const todayKey = dateKey(new Date())
   if (item.type === 'reminder') return item.dueDate <= todayKey
-  return dateKey(item.startsAt) === todayKey
+  return occurrenceDays(item.occurrence).first === todayKey
 }
 
 export function AgendaWidget({ dashboardId }: { dashboardId: string }) {
@@ -108,11 +108,11 @@ function AgendaRow({ item }: { item: AgendaItem }) {
           <p className="truncate text-xs font-medium text-zinc-100">{item.title}</p>
           <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-500">
             <span className="truncate">{formatAgendaMeta(item)}</span>
-            {item.type === 'event' && item.recurring && (
+            {item.type === 'event' && item.occurrence.recurring && (
               <Repeat2 size={10} className="shrink-0 text-emerald-300" />
             )}
             {item.type === 'event' && (
-              <ParticipantDots participants={item.participants} size="xs" />
+              <ParticipantDots participants={item.occurrence.participants} size="xs" />
             )}
           </div>
         </div>
@@ -134,15 +134,14 @@ function formatAgendaMeta(item: AgendaItem): string {
   }
 
   const todayKey = dateKey(new Date())
-  const startsKey = dateKey(item.startsAt)
-  const span = formatOccurrenceSpan(item.startsAt, item.endsAt, item.allDay)
+  const { first, last } = occurrenceDays(item.occurrence)
+  const span = formatOccurrenceSpan(item.occurrence)
   // A span across days names its own dates, so the label is the weekday alone — or "Today", for
   // as long as today is one of them.
-  if (spansDays(item.startsAt, item.endsAt)) {
-    const onToday = startsKey <= todayKey && todayKey <= dateKey(lastCoveredDay(item.endsAt))
-    return `${onToday ? 'Today' : WEEKDAY_FORMAT.format(new Date(item.startsAt))} · ${span}`
+  if (first !== last) {
+    const onToday = first <= todayKey && todayKey <= last
+    return `${onToday ? 'Today' : WEEKDAY_FORMAT.format(parseCalendarDay(first))} · ${span}`
   }
-  const dayLabel =
-    startsKey === todayKey ? 'Today' : DAY_LABEL_FORMAT.format(new Date(item.startsAt))
+  const dayLabel = first === todayKey ? 'Today' : DAY_LABEL_FORMAT.format(parseCalendarDay(first))
   return `${dayLabel} · ${span}`
 }

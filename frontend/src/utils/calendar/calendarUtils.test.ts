@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeOccurrence } from '../../test/fixtures'
+import { makeForeignAllDay, makeOccurrence } from '../../test/fixtures'
 import {
   calendarOccurrenceCellPrefix,
   calendarWindow,
@@ -10,6 +10,7 @@ import {
   isMultiDayOccurrence,
   monthGridDays,
   monthWeeksInView,
+  occurrenceSortTime,
   occursOnDate,
   startOfWeek,
 } from './calendarUtils'
@@ -103,36 +104,6 @@ describe('calendar utils', () => {
     expect(isMultiDayOccurrence(sameDayOccurrence)).toBe(false)
   })
 
-  it('keeps a one-day all-day occurrence single-day despite its exclusive midnight end', () => {
-    // The all-day normalization stores "all of Apr 10" as [Apr 10 00:00, Apr 11 00:00) — the end
-    // instant is not covered, so it must not read as spilling into Apr 11.
-    const start = new Date(2026, 3, 10, 0, 0)
-    const end = new Date(2026, 3, 11, 0, 0)
-    const oneDayAllDay = {
-      event_id: 'event-4',
-      occurrence_start: start.toISOString(),
-      occurrence_end: end.toISOString(),
-      original_start: start.toISOString(),
-      title: 'Universal Studios',
-      description: null,
-      location: null,
-      timezone: 'UTC',
-      all_day: true,
-      created_by: 'user-1',
-      recurring: false,
-      is_exception: false,
-      participants: [],
-    }
-
-    expect(isMultiDayOccurrence(oneDayAllDay)).toBe(false)
-    expect(
-      isMultiDayOccurrence({
-        ...oneDayAllDay,
-        occurrence_end: new Date(2026, 3, 12, 0, 0).toISOString(),
-      }),
-    ).toBe(true)
-  })
-
   it('keeps a timed occurrence ending exactly at midnight single-day', () => {
     const start = new Date(2026, 3, 10, 20, 0)
     const end = new Date(2026, 3, 11, 0, 0)
@@ -189,18 +160,32 @@ describe('calendar utils', () => {
   })
 
   it('names the days an all-day event spans, ending on the last day it covers', () => {
-    const start = new Date(2026, 8, 23).toISOString()
-    expect(formatOccurrenceSpan(start, new Date(2026, 8, 28).toISOString(), true)).toBe(
+    expect(formatOccurrenceSpan(makeForeignAllDay('2026-09-23', '2026-09-27'))).toBe(
       'Sep 23 - Sep 27',
     )
-    expect(formatOccurrenceSpan(start, new Date(2026, 8, 24).toISOString(), true)).toBe('All day')
+    expect(formatOccurrenceSpan(makeForeignAllDay('2026-09-23', '2026-09-23'))).toBe('All day')
+  })
+
+  it("places an all-day event on its own dates, not the viewer's", () => {
+    const occurrence = makeForeignAllDay('2026-09-05', '2026-09-05')
+    const placed = [4, 5, 6].filter((day) => occursOnDate(occurrence, new Date(2026, 8, day)))
+    expect(placed).toEqual([5])
+    expect(isMultiDayOccurrence(occurrence)).toBe(false)
+  })
+
+  it('sorts an all-day event ahead of the timed ones on its first day', () => {
+    const breakfast = makeOccurrence({ occurrence_start: new Date(2026, 8, 5, 5).toISOString() })
+    expect(occurrenceSortTime(makeForeignAllDay('2026-09-05', '2026-09-05'))).toBeLessThan(
+      occurrenceSortTime(breakfast),
+    )
   })
 
   it('keeps a timed span ending at midnight on the day it covers', () => {
-    const start = new Date(2026, 8, 23, 22).toISOString()
-    expect(formatOccurrenceSpan(start, new Date(2026, 8, 24).toISOString(), false)).toBe(
-      '10:00 PM - 12:00 AM',
-    )
+    const occurrence = makeOccurrence({
+      occurrence_start: new Date(2026, 8, 23, 22).toISOString(),
+      occurrence_end: new Date(2026, 8, 24).toISOString(),
+    })
+    expect(formatOccurrenceSpan(occurrence)).toBe('10:00 PM - 12:00 AM')
   })
 
   it('drops "All day" from a compact label, where the title alone has to fit', () => {
