@@ -1,4 +1,4 @@
-.PHONY: dev-up dev-down logs test test-unit lint typecheck format audit audit-fix migrate seed hooks contracts restore-rehearsal help
+.PHONY: dev-up dev-down logs test test-unit lint typecheck format audit audit-fix migrate hooks contracts restore-rehearsal help
 
 help:
 	@echo ""
@@ -13,7 +13,6 @@ help:
 	@echo "  make audit     Dependency CVE audit (osv-scanner, both lockfiles)"
 	@echo "  make audit-fix Apply npm audit fixes for frontend dependencies"
 	@echo "  make migrate   Run Alembic migrations"
-	@echo "  make seed      Seed development data"
 	@echo "  make hooks     Install pre-commit hooks (via uv)"
 	@echo "  make contracts Regenerate the frontend API contract from the backend schema"
 	@echo "  make restore-rehearsal DUMP=<file>   Prove a database dump actually restores"
@@ -75,9 +74,6 @@ audit-fix:
 # Database
 migrate:
 	docker compose exec backend uv run alembic upgrade head
-
-seed:
-	@echo "TODO: implement in step 8"
 
 # Prove a dump restores into a schema this code can run against. See docs/runbooks/database-restore.md
 restore-rehearsal:

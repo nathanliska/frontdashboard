@@ -73,7 +73,6 @@ make format      # Format backend + frontend
 make audit       # Dependency CVE audit (osv-scanner, both lockfiles)
 make audit-fix   # Apply npm audit fixes for frontend dependencies
 make migrate     # Run Alembic migrations
-make seed        # Seed development data
 make logs        # Tail service logs
 ```
 

@@ -1,5 +1,5 @@
 // Re-exported from the generated backend contract (frontend/src/api/generated/contract.ts).
-// Aliased to the names consumers already import — see CLAUDE.md "Sharing model".
+// Aliased to the names consumers already import.
 export type {
   InheritedDashboardAccessResponse as InheritedDashboardAccess,
   PrincipalType,

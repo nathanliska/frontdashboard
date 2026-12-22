@@ -7,15 +7,6 @@ export function matchesItemText(a: string, b: string): boolean {
 }
 
 /**
- * The row a re-typed name resurrects, on every surface: the FIRST match in list
- * order, so two same-named rows (possible on purpose, via Escape) resolve the same
- * way in the widget as on the list page.
- */
-export function findCheckedMatch(items: ListItem[], text: string): ListItem | undefined {
-  return partitionItems(items).pile.find((item) => matchesItemText(item.text, text))
-}
-
-/**
  * Split items into the active zone and the checked pile, both in stored order.
  *
  * Display-only: neither half's `sort_order` is touched, which is what lets an
