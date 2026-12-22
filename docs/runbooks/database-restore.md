@@ -15,7 +15,8 @@ make restore-rehearsal DUMP=/path/to/dump.sql.gz
 
 This restores into a throwaway container and asserts four things: the dump carries exactly one
 Alembic revision, that revision is this checkout's head, `alembic check` finds no drift between the
-models and the restored schema, and the `users` table is non-empty. It touches nothing real and
+models and the restored schema, and the `users` table is non-empty. Any error while loading the
+dump, including a corrupt gzip, fails it before the assertions run. It touches nothing real and
 removes its container on exit.
 
 **The `alembic check` assertion is the one that matters.** A dump can carry a correct revision stamp
