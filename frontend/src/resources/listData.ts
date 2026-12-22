@@ -282,14 +282,20 @@ export async function addListItem(listId: string, text: string): Promise<void> {
   try {
     const item = await apiCreateItem(listId, text)
     markDashboardListsChanged()
-    patchListDetailById(listId, (detail) => ({
-      ...detail,
-      items: [...detail.items, item],
-      item_count: detail.item_count + 1,
-    }))
+    // A reload that answered after the save may already hold the item, and counted it.
+    const held = listDetailQuery.getState({ listId }).data?.items.some((i) => i.id === item.id)
+    if (!held) {
+      patchListDetailById(listId, (detail) => ({
+        ...detail,
+        items: [...detail.items, item],
+        item_count: detail.item_count + 1,
+      }))
+    }
+    // The sidebar reloads on its own schedule, so it takes the count the list now holds, if any.
+    const count = listDetailQuery.getState({ listId }).data?.item_count
     patchListSummaryById(listId, (list) => ({
       ...list,
-      item_count: list.item_count + 1,
+      item_count: count ?? list.item_count + 1,
     }))
     // Only a due date puts an item on the agenda, so one created without has nothing to add.
     if (item.due_date) patchAgendaFromListDetail(listId, item)
@@ -359,17 +365,40 @@ export async function deleteListItem(listId: string, itemId: string): Promise<vo
   }
 }
 
+// Counts reorders per target, so a save that answers late can tell a newer local reorder began.
+const reorderGenerations = new Map<string, number>()
+
+function startReorder(key: string): () => boolean {
+  const generation = (reorderGenerations.get(key) ?? 0) + 1
+  reorderGenerations.set(key, generation)
+  return () => reorderGenerations.get(key) === generation
+}
+
+function sameIds(rows: { id: string }[], others: { id: string }[] | null): boolean {
+  return (
+    others !== null &&
+    rows.length === others.length &&
+    rows.every((row, i) => row.id === others[i].id)
+  )
+}
+
 export async function reorderListItems(listId: string, orderedIds: string[]): Promise<void> {
   const previous = listDetailQuery.getState({ listId }).data?.items ?? null
+  const isLatest = startReorder(`items:${listId}`)
+  const applyOrder = (onlyOver?: ListItem[] | null) =>
+    patchListDetailById(listId, (detail) => {
+      if (onlyOver !== undefined && !sameIds(detail.items, onlyOver)) return detail
+      const items = orderByIds(detail.items, orderedIds)
+      return items ? { ...detail, items } : detail
+    })
 
-  patchListDetailById(listId, (detail) => {
-    const items = orderByIds(detail.items, orderedIds)
-    return items ? { ...detail, items } : detail
-  })
-
+  applyOrder()
   try {
     await apiReorderItems(listId, orderedIds)
     markDashboardListsChanged()
+    // A reload that answered before the save landed may have put the old order back. Any other
+    // order, or a reorder started since, is newer than ours, so it stays.
+    if (isLatest()) applyOrder(previous)
   } catch (error) {
     if (previous) {
       patchListDetailById(listId, (detail) => ({ ...detail, items: previous }))
@@ -385,19 +414,25 @@ export async function reorderListItems(listId: string, orderedIds: string[]): Pr
 
 export async function reorderLists(dashboardId: string, orderedIds: string[]): Promise<void> {
   const previous = listSummariesQuery.getState({ dashboardId }).data ?? null
+  const isLatest = startReorder(`lists:${dashboardId}`)
+  const applyOrder = (onlyOver?: ListSummary[] | null) =>
+    listSummariesQuery.updateWhere(
+      (scope) => scope.dashboardId === dashboardId,
+      (state) => {
+        if (!state.data) return state
+        if (onlyOver !== undefined && !sameIds(state.data, onlyOver)) return state
+        const ordered = orderByIds(state.data, orderedIds)
+        return ordered ? { ...state, data: ordered } : state
+      },
+    )
 
-  listSummariesQuery.updateWhere(
-    (scope) => scope.dashboardId === dashboardId,
-    (state) => {
-      if (!state.data) return state
-      const ordered = orderByIds(state.data, orderedIds)
-      return ordered ? { ...state, data: ordered } : state
-    },
-  )
-
+  applyOrder()
   try {
     await apiReorderLists(dashboardId, orderedIds)
     markDashboardListsChanged()
+    // A reload that answered before the save landed may have put the old order back. Any other
+    // order, or a reorder started since, is newer than ours, so it stays.
+    if (isLatest()) applyOrder(previous)
   } catch (error) {
     if (previous) {
       listSummariesQuery.updateWhere(
