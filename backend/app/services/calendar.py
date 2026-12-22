@@ -291,11 +291,11 @@ def normalize_all_day_bounds(starts_at: datetime, ends_at: datetime, timezone: s
     """
     tz = ZoneInfo(timezone)
     start_local = starts_at.astimezone(tz)
-    end_local = ends_at.astimezone(tz)
 
     first_day = start_local.date()
     # An end already at local midnight belongs to the previous day; stepping back keeps it there.
-    last_day = (end_local - timedelta(microseconds=1)).date()
+    # The step is taken in UTC: where midnight is skipped, the end sits at 01:00 local instead.
+    last_day = (ends_at - timedelta(microseconds=1)).astimezone(tz).date()
     if last_day < first_day:
         last_day = first_day
 
