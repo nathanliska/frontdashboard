@@ -4,6 +4,10 @@
    and 48px of page padding. Below it the rail goes off-canvas rather than narrowing (ADR-009). */
 @theme {
   --breakpoint-nav: 77rem;
+
+  /* Keep secondary text readable on cards without lightening borders or backgrounds. */
+  --text-color-zinc-500: var(--color-zinc-400);
+  --text-color-zinc-600: #9898a2;
 }
 
 *,

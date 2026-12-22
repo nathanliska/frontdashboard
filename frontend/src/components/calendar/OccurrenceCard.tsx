@@ -16,7 +16,7 @@ export function OccurrenceCard({
   return (
     <article className="group rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2 sm:px-4 sm:py-3">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 wrap-anywhere">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm font-medium text-zinc-100">{occurrence.title}</h3>
             {occurrence.recurring && <EventBadge>Recurring</EventBadge>}
@@ -43,7 +43,7 @@ export function OccurrenceCard({
           )}
         </div>
         {/* Revealed on hover where there is one; a touch screen has none, so keeps them shown. */}
-        <div className="flex items-center gap-1 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
+        <div className="flex shrink-0 items-center gap-1 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
           <button
             type="button"
             onClick={onEdit}

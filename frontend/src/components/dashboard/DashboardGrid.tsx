@@ -469,19 +469,6 @@ export function DashboardGrid({ dashboard, canEdit }: { dashboard: Dashboard; ca
     [handleLayoutStop],
   )
 
-  if (dashboard.widgets.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center h-64 text-zinc-600">
-        <p className="text-sm">No widgets yet.</p>
-        <p className="text-xs mt-1">
-          {canEdit
-            ? 'Use the button above to add your first widget.'
-            : 'An editor can add widgets to this dashboard.'}
-        </p>
-      </div>
-    )
-  }
-
   return (
     // Clipped rather than bounded: a dragged widget may leave the board under the cursor, but it
     // must not add to the page's scroll height while it does, or the board shifts mid-gesture.

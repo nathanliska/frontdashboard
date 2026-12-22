@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ApiError, apiResendVerification } from '../api/auth'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
 
@@ -30,6 +31,7 @@ function settleSwitch(
 }
 
 export function VerifyEmailPage() {
+  usePageTitle('Verify email · FrontDashboard')
   const verifyEmail = useAuthStore((s) => s.verifyEmail)
   const authStatus = useAuthStore((s) => s.status)
   const signedInAs = useAuthStore((s) => (s.status === 'authenticated' ? s.user?.email : null))
@@ -108,7 +110,7 @@ export function VerifyEmailPage() {
 
   if (switchStep === 'ask') {
     return (
-      <div className="flex h-screen items-center justify-center bg-zinc-950">
+      <div className="flex min-h-dvh items-center justify-center bg-zinc-950 py-6">
         <div className="w-full max-w-sm px-6 text-center">
           <h1 className="mb-3 text-2xl font-semibold text-zinc-100">Switch accounts?</h1>
           <p className="mb-8 text-sm text-zinc-400">
@@ -134,7 +136,7 @@ export function VerifyEmailPage() {
   }
 
   return (
-    <div className="flex h-screen items-center justify-center bg-zinc-950">
+    <div className="flex min-h-dvh items-center justify-center bg-zinc-950 py-6">
       <div className="w-full max-w-sm px-6">
         <h1 className="mb-3 text-center text-2xl font-semibold text-zinc-100">Verify your email</h1>
         {/*
@@ -188,22 +190,23 @@ export function VerifyEmailPage() {
                 </div>
               )}
 
-              {message && <p className="text-sm text-emerald-400">{message}</p>}
+              {message && (
+                <p role="status" className="text-sm text-emerald-400">
+                  {message}
+                </p>
+              )}
 
-              <p className="text-sm text-zinc-500">
-                {!error && "Didn't get it? "}
-                <button
-                  type="submit"
-                  disabled={status === 'resending' || status === 'verifying' || cooldown > 0}
-                  className="text-zinc-300 underline-offset-4 transition-colors hover:text-zinc-100 hover:underline disabled:text-zinc-500 disabled:no-underline"
-                >
-                  {status === 'resending'
-                    ? 'Sending…'
-                    : cooldown > 0
-                      ? `Send another in ${cooldown}s`
-                      : 'Send another'}
-                </button>
-              </p>
+              <button
+                type="submit"
+                disabled={status === 'resending' || status === 'verifying' || cooldown > 0}
+                className="w-full rounded-md bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-950 hover:bg-white disabled:opacity-50"
+              >
+                {status === 'resending'
+                  ? 'Sending…'
+                  : cooldown > 0
+                    ? `Send another in ${cooldown}s`
+                    : 'Resend verification email'}
+              </button>
             </form>
 
             <p className="mt-6 text-center text-sm text-zinc-500">

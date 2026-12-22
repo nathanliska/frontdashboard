@@ -25,6 +25,7 @@ describe('ListSidebarRow drag handle keyboard wiring', () => {
       <ListSidebarRow
         list={makeList()}
         selectedId={null}
+        canEdit
         onSelect={onSelect}
         onRename={vi.fn()}
         onDelete={vi.fn()}
@@ -55,6 +56,7 @@ describe('ListSidebarRow rename validation', () => {
       <ListSidebarRow
         list={makeList({ name: 'Groceries' })}
         selectedId={null}
+        canEdit
         onSelect={vi.fn()}
         onRename={onRename}
         onDelete={vi.fn()}

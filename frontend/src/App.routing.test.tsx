@@ -30,7 +30,7 @@ describe('unknown routes', () => {
     render(<App />)
 
     expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument()
-    expect(screen.getByText('/reset-passwrd')).toBeInTheDocument()
+    expect(screen.queryByText(/reset-passwrd/)).toBeNull()
     expect(window.location.pathname).toBe('/reset-passwrd')
   })
 })

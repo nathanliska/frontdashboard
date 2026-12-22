@@ -2,10 +2,12 @@ import { type FormEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../api/auth'
 import { AuthPitchLayout } from '../components/auth/AuthPitchLayout'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
 
 export function LoginPage() {
+  usePageTitle('Sign in · FrontDashboard')
   const login = useAuthStore((s) => s.login)
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
@@ -35,7 +37,8 @@ export function LoginPage() {
 
   return (
     <AuthPitchLayout>
-      <h1 className="text-2xl font-semibold text-zinc-100 mb-8 text-center">FrontDashboard</h1>
+      <p className="mb-2 text-center text-sm font-medium text-zinc-400">FrontDashboard</p>
+      <h1 className="text-2xl font-semibold text-zinc-100 mb-8 text-center">Sign in</h1>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

@@ -1,10 +1,12 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AuthPitchLayout } from '../components/auth/AuthPitchLayout'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
 
 export function RegisterPage() {
+  usePageTitle('Create account · FrontDashboard')
   const register = useAuthStore((s) => s.register)
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
@@ -72,8 +74,12 @@ export function RegisterPage() {
             autoComplete="new-password"
             required
             minLength={8}
+            aria-describedby="password-hint"
             className="w-full bg-zinc-900 border border-zinc-700 rounded-md px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-zinc-500"
           />
+          <p id="password-hint" className="mt-1.5 text-sm text-zinc-400">
+            Use at least 8 characters and avoid common passwords.
+          </p>
         </div>
 
         {error && <p className="text-sm text-red-400">{error}</p>}

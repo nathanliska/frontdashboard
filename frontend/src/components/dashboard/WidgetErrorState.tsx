@@ -16,7 +16,7 @@ export function WidgetErrorState({
   return (
     <div className="h-full flex flex-col items-center justify-center gap-1">
       <p className="text-xs text-zinc-600">{title}</p>
-      <p className="text-[10px] text-zinc-700">{detail}</p>
+      <p className="text-[10px] text-zinc-600">{detail}</p>
       {onRetry && (
         <button
           type="button"

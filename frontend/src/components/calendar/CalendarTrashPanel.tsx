@@ -5,6 +5,7 @@ import { purgeCalendarEvent, restoreCalendarEvent } from '../../resources/calend
 import { confirm } from '../../stores/confirm'
 import { toast } from '../../stores/toast'
 import { formatHeadingDate, parseCalendarDay } from '../../utils/calendar/calendarUtils'
+import { shortName } from '../../utils/shared/shortName'
 
 /**
  * The calendar's trash: deleted events still inside the retention window.
@@ -82,7 +83,7 @@ export function CalendarTrashPanel({ dashboardId }: { dashboardId: string | null
     try {
       if (await purgeCalendarEvent(entry.id)) {
         setEntries((current) => (current ?? []).filter((e) => e.id !== entry.id))
-        toast.success(`Permanently deleted "${entry.title}".`)
+        toast.success(`Permanently deleted "${shortName(entry.title)}".`)
       }
     } finally {
       setBusyId(null)

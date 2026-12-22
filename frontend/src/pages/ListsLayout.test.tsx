@@ -70,6 +70,36 @@ beforeEach(() => {
   stubDashboardStore({ summaries: [makeDashboardSummary({ id: 'dash-1' })] })
 })
 
+it('offers a way back when a filter hides every list', () => {
+  showLists([makeListSummary({ name: 'Packing', list_type: 'checklist' })])
+  renderLayout()
+  fireEvent.click(screen.getByRole('button', { name: 'Todo' }))
+  expect(screen.queryByText(/select a list/i)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
+  expect(screen.getByText('Packing')).toBeVisible()
+})
+
+it('does not ask a viewer to create or select a nonexistent list', () => {
+  stubDashboardStore({ summaries: [makeDashboardSummary({ can_edit: false })] })
+  showLists([])
+  renderLayout()
+  expect(screen.getByText(/no lists on this dashboard/i)).toBeVisible()
+  expect(screen.queryByText(/select a list/i)).toBeNull()
+  expect(screen.queryByRole('button', { name: /new list|create your first list/i })).toBeNull()
+})
+
+it.each([
+  { role: 'an editor', can_edit: true, controls: 1 },
+  { role: 'a viewer', can_edit: false, controls: 0 },
+])('shows $role $controls rename and trash controls per list', ({ can_edit, controls }) => {
+  stubDashboardStore({ summaries: [makeDashboardSummary({ id: 'dash-1', can_edit })] })
+  showLists([makeListSummary({ name: 'Packing' })])
+  renderLayout()
+  expect(screen.getByText('Packing')).toBeVisible()
+  expect(screen.queryAllByTitle('Edit name')).toHaveLength(controls)
+  expect(screen.queryAllByTitle('Move to trash')).toHaveLength(controls)
+})
+
 describe('ListsLayout list reordering', () => {
   // Dragging writes an absolute order, so it is only offered when the visible rows *are* the
   // full orderable set: the unfiltered active view, with at least two rows to swap.

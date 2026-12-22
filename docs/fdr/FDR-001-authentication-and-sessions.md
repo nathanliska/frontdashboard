@@ -1,7 +1,7 @@
 # FDR-001: Authentication & Sessions
 
 **Status:** Active
-**Last reviewed:** 2026-11-13
+**Last reviewed:** 2026-12-22
 
 ## Overview
 
@@ -46,7 +46,9 @@ multi-user account model with immediate, per-device session control — not just
   link and nothing changes until it is confirmed; the current address is told at once, and told how
   to stop it. Confirming works signed-out and signs no one in. A taken address looks exactly like a
   free one to the person asking (decision 8). The link opens a page with a button rather than
-  confirming on load, so a mail scanner or a link preview that fetches the URL cannot spend it.
+  confirming on load, so a mail scanner or a link preview that fetches the URL cannot spend it. An
+  incomplete link offers a route back to sign-in or the profile to request another link, with no
+  confirmation button.
 - **Following a link can change who you are, and says so.** A verification link signs you in as the
   account it was sent to; opening one while already signed in asks first. A reset link sets the
   password for its own account, which a signed-in visitor is told may not be theirs.

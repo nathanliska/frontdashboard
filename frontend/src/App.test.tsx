@@ -38,7 +38,7 @@ describe('App', () => {
   it('renders the login route and kicks off auth initialization', async () => {
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: 'FrontDashboard' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     await waitFor(() => {
       expect(init).toHaveBeenCalledTimes(1)
     })

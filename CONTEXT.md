@@ -6,7 +6,7 @@
 > [ADRs](docs/adr/INDEX.md) and [FDRs](docs/fdr/INDEX.md), and open remediation work in
 > [docs/TODO.md](docs/TODO.md).
 
-_Last updated: 2026-11-13_
+_Last updated: 2026-12-22_
 
 ## What's built
 
@@ -51,9 +51,9 @@ _Last updated: 2026-11-13_
 
 **Dashboards & widgets** — [FDR-002](docs/fdr/FDR-002-dashboards-and-layout.md),
 [FDR-003](docs/fdr/FDR-003-widgets.md)
-- Multiple dashboards per user; a default "My Dashboard" is created on registration. The listing
-  page has favorites, a create modal and a **Trash** view: delete moves a dashboard and its lists
-  and events to the owner's trash, restorable for 30 days or from **Undo** on the toast, then
+- Registration creates "My Dashboard". Editors can open the widget picker on an empty
+  board. The listing page has favorites, a create modal and a **Trash** view: delete moves a
+  dashboard and its lists and events to the owner's trash, restorable for 30 days or from **Undo** on the toast, then
   purged by the retention reaper ([ADR-007](docs/adr/ADR-007-soft-delete-boundary.md)).
 - Editor: react-grid-layout drag/resize, saved with an optimistic version. A 409 is resolved in the
   client — re-read, replay the gesture, retry once — and only a second one raises the conflict

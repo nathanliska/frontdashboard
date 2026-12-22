@@ -18,7 +18,7 @@ export function ConfirmDialog() {
   return (
     <Dialog title={message} onClose={_cancel} hideHeader maxWidth="max-w-xs">
       <div className="space-y-4 p-6">
-        <p className="text-sm text-zinc-200">{message}</p>
+        <p className="wrap-anywhere text-sm text-zinc-200">{message}</p>
         <div className="flex gap-2">
           {/* Cancel first in the DOM: Radix focuses the first focusable, so the safe action is
               the default — Enter on open cancels, it never destroys. */}

@@ -8,6 +8,7 @@ import { TypeBadge } from './TypeBadge'
 export function ListSidebarRow({
   list,
   selectedId,
+  canEdit,
   onSelect,
   onRename,
   onDelete,
@@ -15,6 +16,7 @@ export function ListSidebarRow({
 }: {
   list: Pick<ListSummary, 'id' | 'name' | 'list_type' | 'item_count'>
   selectedId: string | null
+  canEdit: boolean
   onSelect: (id: string) => void
   onRename: (listId: string, name: string) => Promise<void>
   onDelete: (listId: string) => Promise<void>
@@ -100,7 +102,7 @@ export function ListSidebarRow({
               event.stopPropagation()
             }}
             aria-label="Reorder list"
-            className="shrink-0 p-0.5 -ml-1 text-zinc-600 hover:text-zinc-300 cursor-grab touch-none sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
+            className="shrink-0 p-1.5 -ml-1 text-zinc-600 hover:text-zinc-300 cursor-grab touch-none sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
           >
             <GripVertical size={13} />
           </button>
@@ -137,9 +139,9 @@ export function ListSidebarRow({
             )}
           />
         ) : (
-          <span className="text-sm font-medium truncate flex-1">{list.name}</span>
+          <span className="text-sm font-medium line-clamp-2 wrap-anywhere flex-1">{list.name}</span>
         )}
-        <div className="flex items-center gap-1 shrink-0 text-zinc-500 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 shrink-0 text-zinc-500">
           {confirmingDelete ? (
             <>
               <button
@@ -150,7 +152,7 @@ export function ListSidebarRow({
                   void onDelete(list.id)
                 }}
                 title="Confirm move to trash"
-                className="p-0.5 text-zinc-500 hover:text-red-400"
+                className="p-1.5 text-zinc-500 hover:text-red-400"
               >
                 <Check size={13} />
               </button>
@@ -161,7 +163,7 @@ export function ListSidebarRow({
                   setConfirmingDelete(false)
                 }}
                 title="Cancel"
-                className="p-0.5 text-zinc-500 hover:text-zinc-300"
+                className="p-1.5 text-zinc-500 hover:text-zinc-300"
               >
                 <X size={13} />
               </button>
@@ -175,7 +177,7 @@ export function ListSidebarRow({
                   void submitEdit()
                 }}
                 title="Save list name"
-                className="p-0.5 text-zinc-500 hover:text-zinc-100"
+                className="p-1.5 text-zinc-500 hover:text-zinc-100"
               >
                 <Check size={13} />
               </button>
@@ -186,12 +188,12 @@ export function ListSidebarRow({
                   cancelEditing()
                 }}
                 title="Cancel editing"
-                className="p-0.5 text-zinc-500 hover:text-zinc-300"
+                className="p-1.5 text-zinc-500 hover:text-zinc-300"
               >
                 <X size={13} />
               </button>
             </>
-          ) : (
+          ) : canEdit ? (
             <>
               <button
                 type="button"
@@ -200,7 +202,7 @@ export function ListSidebarRow({
                   startEditing()
                 }}
                 title="Edit name"
-                className="p-0.5 text-zinc-500 hover:text-zinc-300"
+                className="p-1.5 text-zinc-500 hover:text-zinc-300"
               >
                 <Pencil size={13} />
               </button>
@@ -211,12 +213,12 @@ export function ListSidebarRow({
                   setConfirmingDelete(true)
                 }}
                 title="Move to trash"
-                className="p-0.5 text-zinc-500 hover:text-red-400"
+                className="p-1.5 text-zinc-500 hover:text-red-400"
               >
                 <Trash2 size={13} />
               </button>
             </>
-          )}
+          ) : null}
         </div>
       </div>
       {error && (
