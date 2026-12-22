@@ -1,7 +1,7 @@
 # FDR-007: Notifications & Activity Feed
 
 **Status:** Active
-**Last reviewed:** 2026-09-19
+**Last reviewed:** 2026-12-22
 
 ## Overview
 
@@ -13,7 +13,7 @@ delivery.
 ## Behavior
 
 - **Notification inbox.** Unread-first, with mark-one-read and mark-all-read. New notifications arrive
-  live via SSE.
+  live via SSE. The empty inbox links to Activity so users can find their own recent changes.
 - **Activity feed.** A keyset-paginated log of the caller's *own* events, filterable by category or
   by a single event type, with checkbox churn hidden from the unfiltered view.
 - **What the feed shows, a reload also shows.** Live entries are gated on the same rule the endpoint

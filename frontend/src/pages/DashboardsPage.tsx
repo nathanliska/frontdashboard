@@ -8,6 +8,7 @@ import { DashboardSettingsModal } from '../components/dashboard/DashboardSetting
 import { PAGE_HEADER_RESERVE } from '../components/layout/pageHeaderReserve'
 import { LoadingBlock } from '../components/ui/Spinner'
 import { TrashRow } from '../components/ui/TrashRow'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
 import { confirm } from '../stores/confirm'
@@ -16,6 +17,7 @@ import { toast } from '../stores/toast'
 import { cn } from '../utils/shared/cn'
 
 export function DashboardsPage() {
+  usePageTitle('Dashboards · FrontDashboard')
   const summaries = useDashboardStore((s) => s.summaries)
   const summariesLoading = useDashboardStore((s) => s.summariesLoading)
   const loadSummaries = useDashboardStore((s) => s.loadSummaries)
@@ -151,11 +153,13 @@ export function DashboardsPage() {
     <div className="flex flex-col h-full gap-6">
       <div
         className={cn(
-          'flex items-center justify-between gap-3 shrink-0 min-h-10',
+          'flex flex-wrap items-center justify-between gap-3 shrink-0 min-h-10',
           PAGE_HEADER_RESERVE,
         )}
       >
-        <h1 className="min-w-0 text-xl font-semibold text-zinc-100 truncate">Dashboards</h1>
+        <h1 className="flex min-h-10 items-center text-xl font-semibold text-zinc-100">
+          Dashboards
+        </h1>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"

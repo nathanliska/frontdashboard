@@ -3,6 +3,7 @@ import { type FormEvent, useRef, useState } from 'react'
 import { apiRequestEmailChange } from '../../api/auth'
 import { ApiError } from '../../api/http'
 import { FormField } from '../ui/FormField'
+import { SettingsRow } from '../ui/SettingsRow'
 
 /** The profile card's "Email" row: asks for the new address and the password, then says to check it. */
 export function EmailChangeRow({ email }: { email: string }) {
@@ -52,32 +53,33 @@ export function EmailChangeRow({ email }: { email: string }) {
 
   return (
     <>
-      <div className="flex items-center justify-between gap-4 border-t border-zinc-800/80 px-5 py-4">
-        <div className="flex min-w-0 items-start gap-3">
-          <Mail size={15} className="mt-0.5 shrink-0 text-zinc-500" />
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-zinc-100">Email</p>
-            {/* Says the same thing whether or not the address was free: the server does too (ADR-011). */}
-            <p className="mt-0.5 text-xs text-zinc-500" role="status">
-              {pending
-                ? `If ${pending} can be used, we sent it a link. Your email stays ${email} until that link is confirmed.`
-                : 'The address you sign in with, and where reset links go.'}
-            </p>
-          </div>
-        </div>
-        <button
-          ref={toggle}
-          type="button"
-          onClick={() => {
-            setErrors({})
-            setOpen((value) => !value)
-          }}
-          className="flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
-        >
-          {open ? <X size={14} /> : <Mail size={14} />}
-          {open ? 'Close' : 'Change email'}
-        </button>
-      </div>
+      <SettingsRow
+        icon={Mail}
+        title="Email"
+        description={
+          // Says the same thing whether or not the address was free: the server does too (ADR-011).
+          <p role="status">
+            {pending
+              ? `If ${pending} can be used, we sent it a link. Your email stays ${email} until that link is confirmed.`
+              : 'The address you sign in with, and where reset links go.'}
+          </p>
+        }
+        action={
+          <button
+            ref={toggle}
+            type="button"
+            aria-label={open ? undefined : 'Change email'}
+            onClick={() => {
+              setErrors({})
+              setOpen((value) => !value)
+            }}
+            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+          >
+            {open ? <X size={14} /> : <Mail size={14} />}
+            {open ? 'Close' : 'Change'}
+          </button>
+        }
+      />
 
       {open ? (
         <form

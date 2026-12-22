@@ -20,6 +20,26 @@ function renderRow(item = makeListItem({ text: 'Buy milk' }), overrides = {}) {
   return handlers
 }
 
+it('keeps focus in the editor when the actions menu closes', async () => {
+  const handlers = renderRow()
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Buy milk' }), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit item' }))
+  expect(screen.getByLabelText('Item text')).toHaveFocus()
+  expect(handlers.onRename).not.toHaveBeenCalled()
+})
+
+it('moves focus to Cancel when confirming a delete, and back to the menu after', async () => {
+  renderRow()
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Buy milk' }), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete item' }))
+  // The menu hands focus back on a timer, so check once that has run.
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  const cancel = screen.getByRole('button', { name: 'Cancel delete item' })
+  expect(cancel).toHaveFocus()
+  fireEvent.click(cancel)
+  expect(screen.getByRole('button', { name: 'Actions for Buy milk' })).toHaveFocus()
+})
+
 describe('ListItemRow due dates', () => {
   it('offers a way to set a due date when the item has none', () => {
     renderRow()

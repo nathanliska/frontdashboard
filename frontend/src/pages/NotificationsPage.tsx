@@ -6,6 +6,7 @@ import { PAGE_HEADER_RESERVE } from '../components/layout/pageHeaderReserve'
 import { ActivityFeed } from '../components/notifications/ActivityFeed'
 import { ActivityFilter } from '../components/notifications/ActivityFilter'
 import { NotificationFeed } from '../components/notifications/NotificationFeed'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { useNotificationsStore } from '../stores/notifications'
 import {
   ACTIVITY_FILTER_ALL,
@@ -17,6 +18,7 @@ type Tab = 'notifications' | 'activity'
 
 export function NotificationsPage() {
   const [tab, setTab] = useState<Tab>('notifications')
+  usePageTitle(tab === 'activity' ? 'Activity · FrontDashboard' : 'Notifications · FrontDashboard')
   const navigate = useNavigate()
   const notifications = useNotificationsStore((s) => s.notifications)
   const unreadCount = useNotificationsStore((s) => s.unreadCount)
@@ -68,7 +70,7 @@ export function NotificationsPage() {
       {/* Header */}
       <div
         className={cn(
-          'flex items-center justify-between gap-3 shrink-0 min-h-10',
+          'flex flex-wrap items-center justify-between gap-3 shrink-0 min-h-10',
           PAGE_HEADER_RESERVE,
         )}
       >
@@ -118,7 +120,18 @@ export function NotificationsPage() {
             <>
               <NotificationFeed
                 notifications={notifications}
-                emptyMessage="No notifications yet."
+                emptyMessage={
+                  <>
+                    Sharing changes on your dashboards will appear here.{' '}
+                    <button
+                      type="button"
+                      className="text-sky-300 hover:underline"
+                      onClick={() => setTab('activity')}
+                    >
+                      View recent activity
+                    </button>
+                  </>
+                }
                 onOpen={handleNotificationClick}
               />
               {hasMore && <LoadMoreButton loading={loadingMore} onClick={() => void loadMore()} />}

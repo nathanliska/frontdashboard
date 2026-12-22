@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../api/http'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
 
@@ -9,12 +10,17 @@ import { useAuthStore } from '../stores/auth'
  * does on load: a mail scanner or a link preview opening the URL must not spend the link.
  */
 export function ConfirmEmailChangePage() {
+  usePageTitle('Confirm email change · FrontDashboard')
   const confirmEmailChange = useAuthStore((s) => s.confirmEmailChange)
   const signedIn = useAuthStore((s) => s.status === 'authenticated')
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
-  const [error, setError] = useState<string | null>(token ? null : 'This link is incomplete.')
+  const [error, setError] = useState<string | null>(
+    token
+      ? null
+      : 'This link is incomplete. Open the full link in your email or request a new one from your profile.',
+  )
 
   async function handleConfirm() {
     if (!token) return
@@ -36,7 +42,7 @@ export function ConfirmEmailChangePage() {
   }
 
   return (
-    <div className="flex h-screen items-center justify-center bg-zinc-950">
+    <div className="flex min-h-dvh items-center justify-center bg-zinc-950 py-6">
       <div className="w-full max-w-sm px-6 text-center">
         <h1 className="mb-3 text-2xl font-semibold text-zinc-100">
           {state === 'done' ? 'Email changed' : 'Confirm your new email'}
@@ -53,11 +59,11 @@ export function ConfirmEmailChangePage() {
           </p>
         )}
 
-        {state === 'done' ? null : (
+        {token && state !== 'done' && (
           <button
             type="button"
             onClick={() => void handleConfirm()}
-            disabled={!token || state === 'busy'}
+            disabled={state === 'busy'}
             className="w-full rounded-md bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-900 transition-colors hover:bg-white disabled:opacity-50"
           >
             {state === 'busy' ? 'Confirming...' : 'Confirm email'}

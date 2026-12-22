@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetDashboardData, useDashboardStore } from '../stores/dashboard'
@@ -12,7 +12,7 @@ vi.mock('../components/dashboard/DashboardGrid', () => ({
 }))
 
 vi.mock('../components/dashboard/AddWidgetModal', () => ({
-  AddWidgetModal: () => null,
+  AddWidgetModal: () => <div>Widget picker</div>,
 }))
 
 vi.mock('../components/dashboard/DashboardSettingsModal', () => ({
@@ -47,6 +47,16 @@ describe('DashboardEditorPage', () => {
     expect(document.title).toBe('FrontDashboard')
   })
 
+  it('opens the picker from an empty editable dashboard', () => {
+    render(
+      <MemoryRouter>
+        <DashboardEditorPage />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Add your first widget' }))
+    expect(screen.getByText('Widget picker')).toBeVisible()
+  })
+
   it('hides edit controls for viewers', () => {
     useDashboardStore.setState({
       dashboard: makeDashboard({
@@ -66,6 +76,7 @@ describe('DashboardEditorPage', () => {
     )
 
     expect(screen.queryByRole('button', { name: 'Edit dashboard' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Add widget/i })).not.toBeInTheDocument()
+    expect(screen.getByText('An editor can add widgets to this dashboard.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /add.*widget/i })).not.toBeInTheDocument()
   })
 })

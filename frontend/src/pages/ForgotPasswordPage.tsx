@@ -1,9 +1,11 @@
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
 import { apiRequestPasswordReset } from '../api/auth'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 
 export function ForgotPasswordPage() {
+  usePageTitle('Reset password · FrontDashboard')
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -26,10 +28,13 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="flex h-screen items-center justify-center bg-zinc-950">
+    <div className="flex min-h-dvh items-center justify-center bg-zinc-950 py-6">
       <div className="w-full max-w-sm px-6">
         <h1 className="mb-8 text-center text-2xl font-semibold text-zinc-100">Reset password</h1>
 
+        <p className="mb-5 text-sm text-zinc-400">
+          If you have an account, we’ll email you a link to reset your password.
+        </p>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-1.5 block text-sm text-zinc-400" htmlFor="email">

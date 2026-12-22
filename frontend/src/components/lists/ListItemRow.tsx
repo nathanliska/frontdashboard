@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ListItem } from '../../api/lists'
 import { dateKey, formatCalendarDay, startOfDay } from '../../utils/calendar/calendarUtils'
 import { cn } from '../../utils/shared/cn'
+import { OverflowMenu } from '../ui/OverflowMenu'
 import type { SortableRow } from './SortableList'
 
 export function ListItemRow({
@@ -31,12 +32,22 @@ export function ListItemRow({
   // before the date could be chosen.
   const [pickingDate, setPickingDate] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const cancelDeleteRef = useRef<HTMLButtonElement>(null)
+  const menuTriggerRef = useRef<HTMLButtonElement>(null)
+  const wasConfirmingDelete = useRef(false)
 
   useEffect(() => {
     if (!editing) return
     inputRef.current?.focus()
     inputRef.current?.select()
   }, [editing])
+
+  // Each side replaces the button that had focus, which would otherwise drop to the page body.
+  useEffect(() => {
+    if (confirmingDelete) cancelDeleteRef.current?.focus()
+    else if (wasConfirmingDelete.current) menuTriggerRef.current?.focus()
+    wasConfirmingDelete.current = confirmingDelete
+  }, [confirmingDelete])
 
   function startEditing() {
     setConfirmingDelete(false)
@@ -73,7 +84,7 @@ export function ListItemRow({
       style={sortable?.style}
       data-item-id={item.id}
       className={cn(
-        'flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 border-b border-zinc-800 group last:border-0',
+        'flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-1 border-b border-zinc-800 group last:border-0',
         sortable?.isDragging && 'opacity-60',
       )}
     >
@@ -83,14 +94,14 @@ export function ListItemRow({
           {...sortable.attributes}
           {...sortable.listeners}
           aria-label="Reorder item"
-          className="shrink-0 p-0.5 text-zinc-600 hover:text-zinc-300 cursor-grab touch-none sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
+          className="shrink-0 p-1.5 text-zinc-600 hover:text-zinc-300 cursor-grab touch-none sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
         >
           <GripVertical size={14} />
         </button>
       ) : (
         indentForHandle && (
           // Same padded wrapper as the handle button, so the footprint matches to the pixel.
-          <span aria-hidden="true" className="shrink-0 p-0.5">
+          <span aria-hidden="true" className="shrink-0 p-1.5">
             <span className="block w-3.5 h-3.5" />
           </span>
         )
@@ -99,7 +110,7 @@ export function ListItemRow({
         type="button"
         onClick={() => void onToggleChecked(item.id, !item.checked)}
         className={cn(
-          'shrink-0 w-4 h-4 rounded border transition-colors flex items-center justify-center',
+          'shrink-0 size-6 rounded border transition-colors flex items-center justify-center',
           item.checked ? 'bg-zinc-600 border-zinc-600' : 'border-zinc-600 hover:border-zinc-400',
         )}
         aria-label={item.checked ? 'Uncheck' : 'Check'}
@@ -142,14 +153,14 @@ export function ListItemRow({
           type="button"
           onClick={() => void onToggleChecked(item.id, !item.checked)}
           className={cn(
-            'flex-1 min-w-0 text-left text-sm transition-colors',
+            'flex-1 min-w-0 min-h-6 text-left text-sm transition-colors',
             item.checked
-              ? 'line-through text-zinc-600 hover:text-zinc-500'
+              ? 'line-through text-zinc-600 hover:text-zinc-300'
               : 'text-zinc-300 hover:text-zinc-100',
           )}
           title={item.checked ? 'Uncheck item' : 'Check item'}
         >
-          <span className="block truncate">{item.text}</span>
+          <span className="block wrap-anywhere">{item.text}</span>
         </button>
       )}
       {pickingDate ? (
@@ -177,7 +188,7 @@ export function ListItemRow({
           onClick={() => setPickingDate(true)}
           aria-label={`Due ${item.due_date}. Change due date`}
           className={cn(
-            'shrink-0 rounded px-1.5 py-0.5 text-[10px] tabular-nums transition-colors',
+            'shrink-0 min-h-6 rounded px-1.5 py-0.5 text-[10px] tabular-nums transition-colors',
             // Overdue only matters while the item is outstanding — a checked item is done, and
             // colouring it red says it still needs attention.
             !item.checked && item.due_date < dateKey(startOfDay(new Date()))
@@ -192,7 +203,7 @@ export function ListItemRow({
           type="button"
           onClick={() => setPickingDate(true)}
           aria-label="Set due date"
-          className="shrink-0 p-0.5 text-zinc-600 hover:text-zinc-300 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
+          className="shrink-0 p-1.5 text-zinc-600 hover:text-zinc-300 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
         >
           <CalendarPlus size={14} />
         </button>
@@ -205,39 +216,37 @@ export function ListItemRow({
               setConfirmingDelete(false)
               void onDelete(item.id)
             }}
-            className="opacity-100 transition-opacity p-0.5 text-zinc-600 hover:text-red-400"
+            className="opacity-100 transition-opacity p-1.5 text-zinc-600 hover:text-red-400"
             aria-label="Confirm delete item"
           >
             <Check size={14} />
           </button>
           <button
+            ref={cancelDeleteRef}
             type="button"
             onClick={() => setConfirmingDelete(false)}
-            className="opacity-100 transition-opacity p-0.5 text-zinc-600 hover:text-zinc-300"
+            className="opacity-100 transition-opacity p-1.5 text-zinc-600 hover:text-zinc-300"
             aria-label="Cancel delete item"
           >
             <X size={14} />
           </button>
         </>
       ) : (
-        <>
-          <button
-            type="button"
-            onClick={startEditing}
-            className="p-0.5 text-zinc-600 hover:text-zinc-300 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
-            aria-label="Edit item"
-          >
-            <Pencil size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            className="p-0.5 text-zinc-600 hover:text-red-400 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
-            aria-label="Delete item"
-          >
-            <Trash2 size={14} />
-          </button>
-        </>
+        !editing && (
+          <OverflowMenu
+            triggerRef={menuTriggerRef}
+            label={`Actions for ${item.text}`}
+            items={[
+              { label: 'Edit item', icon: Pencil, onSelect: startEditing },
+              {
+                label: 'Delete item',
+                icon: Trash2,
+                tone: 'danger',
+                onSelect: () => setConfirmingDelete(true),
+              },
+            ]}
+          />
+        )
       )}
     </li>
   )

@@ -1,7 +1,7 @@
 # FDR-005: Lists
 
 **Status:** Active
-**Last reviewed:** 2026-11-21
+**Last reviewed:** 2026-12-23
 
 ## Overview
 
@@ -12,7 +12,10 @@ master/detail UI and surfaced on dashboards via the list widget ([FDR-003](FDR-0
 ## Behavior
 
 - **Master/detail UI.** A sidebar of lists and a detail pane of items, with nested routes and a
-  mobile slide navigation.
+  mobile slide navigation. Editors can create the first list directly from an empty view. A type
+  filter that hides every result offers **Clear filter**. Creating a list returns to Active with
+  all types visible. Item text wraps, with edit and delete in the row menu. The sidebar shows
+  viewers no rename or trash controls.
 - **Item metadata.** Items support check/uncheck, due date, priority, category, assignee, and a manual
   sort order.
 - **Due dates are the agenda's reminder source.** A `due_date` is a bare `YYYY-MM-DD` calendar day —

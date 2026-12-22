@@ -41,7 +41,7 @@ describe('VerifyEmailPage resend', () => {
     expect(screen.queryByLabelText('Email')).toBeNull()
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Send another' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Resend verification email' }))
     })
 
     expect(resend).toHaveBeenCalledWith('new@example.com')
@@ -57,7 +57,7 @@ describe('VerifyEmailPage resend', () => {
     for (let i = 1; i < RESEND_COOLDOWN_SECONDS; i++) await tick()
     expect(screen.getByRole('button', { name: 'Send another in 1s' })).toBeDisabled()
     await tick()
-    expect(screen.getByRole('button', { name: 'Send another' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Resend verification email' })).toBeEnabled()
   })
 
   it('asks for the address when the page was opened without one', () => {
@@ -73,7 +73,7 @@ describe('VerifyEmailPage resend', () => {
 
     expect(await screen.findByText(/your email is already verified/i)).toBeVisible()
     expect(screen.getByRole('link', { name: 'Sign in' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: /send another/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /resend verification email/i })).toBeNull()
     expect(screen.queryByText(/check your inbox/i)).toBeNull()
   })
 })

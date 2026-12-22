@@ -16,6 +16,7 @@ import { SortableList, useSortableRow } from '../components/lists/SortableList'
 import { DashboardSelect } from '../components/ui/DashboardSelect'
 import { TrashRow } from '../components/ui/TrashRow'
 import { useInitialDashboardSelection } from '../hooks/useInitialDashboardSelection'
+import { usePageTitle } from '../hooks/usePageTitle'
 import {
   createList,
   deleteList,
@@ -32,7 +33,7 @@ import { cn } from '../utils/shared/cn'
 
 type SidebarRowHandlers = Pick<
   ComponentProps<typeof ListSidebarRow>,
-  'selectedId' | 'onSelect' | 'onRename' | 'onDelete'
+  'selectedId' | 'canEdit' | 'onSelect' | 'onRename' | 'onDelete'
 >
 
 function SortableSidebarRow({
@@ -127,7 +128,20 @@ export function ListsLayout() {
   const filteredTrash =
     typeFilter === 'all' ? trash : trash.filter((l) => l.list_type === typeFilter)
   const activeDashboard = dashboards.find((d) => d.id === effectiveDashboardId) ?? null
-  const showVisibleCreate = showCreate && Boolean(effectiveDashboardId)
+  usePageTitle(lists.find((list) => list.id === listId)?.name || 'Lists · FrontDashboard')
+  const firstList = !listId && !showTrash && !loading && !listsError && lists.length === 0
+  const clearFilter = (
+    <p className="text-sm text-zinc-400">
+      No matching lists.{' '}
+      <button
+        type="button"
+        className="text-sky-300 hover:underline"
+        onClick={() => setTypeFilter('all')}
+      >
+        Clear filter
+      </button>
+    </p>
+  )
 
   // Reordering is offered only for exactly the set the backend renumbers: the unfiltered Active
   // view on a known dashboard with 2+ rows. A filtered or Trash view would diverge from the
@@ -149,6 +163,8 @@ export function ListsLayout() {
     try {
       const list = await createList(trimmedName, listType, effectiveDashboardId)
       setShowCreate(false)
+      setTypeFilter('all')
+      setShowTrash(false)
       navigate(listUrl(list.id))
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to create list.')
@@ -234,8 +250,12 @@ export function ListsLayout() {
   return (
     <div className="flex flex-col h-full gap-4">
       <div className="flex flex-col gap-2 shrink-0">
-        <div className={cn('flex items-center gap-2 min-w-0 min-h-10', PAGE_HEADER_RESERVE)}>
-          <h1 className="min-w-0 flex-1 text-xl font-semibold text-zinc-100 truncate">Lists</h1>
+        <div
+          className={cn('flex flex-wrap items-center gap-2 min-w-0 min-h-10', PAGE_HEADER_RESERVE)}
+        >
+          <h1 className="flex min-h-10 items-center basis-full sm:flex-1 text-xl font-semibold text-zinc-100">
+            Lists
+          </h1>
           <DashboardSelect
             value={effectiveDashboardId}
             dashboards={dashboards}
@@ -246,35 +266,32 @@ export function ListsLayout() {
               navigate(indexUrl(nextDashboardId))
             }}
           />
-          <button
-            type="button"
-            onClick={() => setShowCreate((v) => !v)}
-            disabled={!effectiveDashboardId}
-            className="shrink-0 flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-100 transition-colors disabled:text-zinc-700"
-          >
-            <Plus size={16} />
-            New list
-          </button>
+          {activeDashboard?.can_edit && !firstList && (
+            <button
+              type="button"
+              onClick={() => setShowCreate(true)}
+              className="shrink-0 flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-100 transition-colors"
+            >
+              <Plus size={16} />
+              New list
+            </button>
+          )}
         </div>
         {!activeDashboard && (
           <p className="text-sm text-zinc-500">Choose a dashboard to work with its lists.</p>
         )}
       </div>
 
-      <div
-        className={cn(
-          'flex items-center gap-2 shrink-0 overflow-x-auto pb-1',
-          listId && 'hidden lg:flex',
-        )}
-      >
-        <div className="flex items-center gap-1 shrink-0">
+      <div className={cn('flex flex-wrap items-center gap-2 shrink-0', listId && 'hidden lg:flex')}>
+        <div className="flex flex-wrap items-center gap-1">
           {VIEW_FILTERS.map(({ value, label }) => (
             <button
               type="button"
               key={label}
+              aria-pressed={showTrash === value}
               onClick={() => setShowTrash(value)}
               className={cn(
-                'shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                'shrink-0 px-2 sm:px-3 py-2 rounded-full text-xs font-medium transition-colors',
                 showTrash === value
                   ? 'bg-zinc-700 text-zinc-100'
                   : 'text-zinc-500 hover:text-zinc-300',
@@ -284,15 +301,16 @@ export function ListsLayout() {
             </button>
           ))}
         </div>
-        <div className="w-px self-stretch bg-zinc-800 shrink-0" />
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="hidden sm:block w-px self-stretch bg-zinc-800 shrink-0" />
+        <div className="flex flex-wrap items-center gap-1">
           {TYPE_FILTERS.map(({ value, label }) => (
             <button
               type="button"
               key={value}
+              aria-pressed={typeFilter === value}
               onClick={() => setTypeFilter(value)}
               className={cn(
-                'shrink-0 px-3 py-1 rounded-full text-xs font-medium transition-colors',
+                'shrink-0 px-2 sm:px-3 py-2 rounded-full text-xs font-medium transition-colors',
                 typeFilter === value
                   ? 'bg-zinc-700 text-zinc-100'
                   : 'text-zinc-500 hover:text-zinc-300',
@@ -316,7 +334,11 @@ export function ListsLayout() {
             trashLoading ? (
               <p className="text-sm text-zinc-600 px-1">Loading…</p>
             ) : filteredTrash.length === 0 ? (
-              <p className="text-sm text-zinc-600 px-1">Nothing in the trash.</p>
+              trash.length ? (
+                clearFilter
+              ) : (
+                <p className="text-sm text-zinc-600 px-1">Nothing in the trash.</p>
+              )
             ) : (
               filteredTrash.map((trashed) => (
                 <TrashRow
@@ -348,12 +370,23 @@ export function ListsLayout() {
                 Try again
               </button>
             </div>
-          ) : filteredLists.length === 0 ? (
-            <p className="text-sm text-zinc-600 px-1">
-              {!effectiveDashboardId
-                ? 'Select a dashboard to load its lists.'
-                : 'No lists on this dashboard yet.'}
-            </p>
+          ) : !effectiveDashboardId ? null : filteredLists.length === 0 ? (
+            lists.length ? (
+              clearFilter
+            ) : (
+              <div className="space-y-3 text-sm text-zinc-400">
+                <p>No lists on this dashboard yet.</p>
+                {activeDashboard?.can_edit && (
+                  <button
+                    type="button"
+                    className="rounded-md bg-zinc-100 px-4 py-2 font-medium text-zinc-950 hover:bg-white"
+                    onClick={() => setShowCreate(true)}
+                  >
+                    Create your first list
+                  </button>
+                )}
+              </div>
+            )
           ) : (
             <SortableList
               items={filteredLists}
@@ -368,6 +401,7 @@ export function ListsLayout() {
                   list={list}
                   sortingEnabled={canReorderLists}
                   selectedId={listId}
+                  canEdit={activeDashboard?.can_edit ?? false}
                   onSelect={(id) => navigate(listUrl(id))}
                   onRename={handleRenameList}
                   onDelete={handleDeleteList}
@@ -387,14 +421,17 @@ export function ListsLayout() {
           {listId ? (
             <Outlet />
           ) : (
-            <div className="flex-1 min-h-64 flex items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/40">
-              <p className="text-sm text-zinc-600">Select a list to view its items</p>
-            </div>
+            !showTrash &&
+            filteredLists.length > 0 && (
+              <div className="flex-1 min-h-64 flex items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/40">
+                <p className="text-sm text-zinc-600">Select a list to view its items</p>
+              </div>
+            )
           )}
         </div>
       </div>
 
-      {showVisibleCreate && (
+      {showCreate && activeDashboard?.can_edit && (
         <CreateListModal
           activeDashboardName={activeDashboard?.name}
           onCreate={handleCreate}
