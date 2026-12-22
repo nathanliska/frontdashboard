@@ -11,6 +11,8 @@ why nothing visibly broke — the window predicate compares against `ends_at`. T
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from app.services.calendar import normalize_all_day_bounds
 
 NY = "America/New_York"
@@ -45,6 +47,14 @@ def test_normalizing_twice_changes_nothing() -> None:
     third = normalize_all_day_bounds(*second, NY)
 
     assert first == second == third
+
+
+@pytest.mark.parametrize(("timezone", "day"), [("America/Santiago", "2024-09-07"), ("America/Havana", "2024-03-09")])
+def test_normalizing_twice_changes_nothing_when_the_next_midnight_is_skipped(timezone: str, day: str) -> None:
+    # Clocks here spring forward at midnight, so the event's end lands at 01:00 local, not 00:00.
+    first = normalize_all_day_bounds(_local(timezone, f"{day}T09:00:00"), _local(timezone, f"{day}T10:00:00"), timezone)
+
+    assert normalize_all_day_bounds(*first, timezone) == first
 
 
 def test_a_multi_day_event_keeps_every_day_it_covers() -> None:

@@ -1,7 +1,7 @@
 # FDR-006: Calendar & Events
 
 **Status:** Active
-**Last reviewed:** 2026-11-24
+**Last reviewed:** 2026-12-21
 
 ## Overview
 
@@ -56,6 +56,8 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
   "all-day" events starting at 09:00; they still appeared on the right days, but the agenda sorts by
   `starts_at` and so filed them among the timed events. Normalization is idempotent: re-saving an
   all-day event must not extend it, which is why the end steps back a microsecond before truncating.
+  The step is taken in UTC: where clocks skip local midnight (Santiago, Havana), the end sits at
+  01:00, and stepping back in local time would keep that day.
   Displayed, an all-day event spanning days names them ("Sep 23 - Sep 27", the last covered day,
   not the exclusive end); one covering a single day reads "All day". Days are the viewer's, as the
   grid places them; reading them on the event's own clock is TODO #67.
