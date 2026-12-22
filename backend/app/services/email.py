@@ -9,7 +9,7 @@ import httpx
 from app import metrics
 from app.config import Environment, settings
 from app.services.dev_mail import write_dev_message
-from app.services.email_templates import EMAIL_CHANGE_LAYOUT_HTML, EXISTING_ACCOUNT_HTML, PASSWORD_RESET_HTML, VERIFICATION_HTML
+from app.services.email_templates import ACTION_EMAIL_HTML, EXISTING_ACCOUNT_HTML
 
 logger = logging.getLogger(__name__)
 _RESEND_EMAILS_URL = "https://api.resend.com/emails"
@@ -72,7 +72,15 @@ async def send_verification_email(email: str, verification_url: str) -> None:
         _Message(
             to=email,
             subject="Verify your FrontDashboard email",
-            html=Template(VERIFICATION_HTML).substitute(verification_url=verification_url, expiry_text=expiry),
+            html=Template(ACTION_EMAIL_HTML).substitute(
+                title="Verify your email address",
+                lead="Welcome to FrontDashboard. Click the button below to verify your email address and activate your account.",
+                action_url=verification_url,
+                action_label="Verify email",
+                expiry_text=expiry,
+                aside="If this wasn&rsquo;t you, no action is needed.",
+                reason="You received this because an account was created with this email address.",
+            ),
             text=f"Welcome to FrontDashboard.\n\nVerify your email address here:\n{verification_url}\n\n{expiry}",
         ),
         operation="verification",
@@ -85,7 +93,15 @@ async def send_password_reset_email(email: str, reset_url: str) -> None:
         _Message(
             to=email,
             subject="Reset your FrontDashboard password",
-            html=Template(PASSWORD_RESET_HTML).substitute(reset_url=reset_url, expiry_text=expiry),
+            html=Template(ACTION_EMAIL_HTML).substitute(
+                title="Reset your password",
+                lead="We received a request to reset your FrontDashboard password. Click the button below to choose a new one.",
+                action_url=reset_url,
+                action_label="Reset password",
+                expiry_text=expiry,
+                aside="If you didn&rsquo;t request a password reset, you can safely ignore this email.",
+                reason="You received this because a password reset was requested for this email address.",
+            ),
             text=(f"Reset your FrontDashboard password here:\n{reset_url}\n\n{expiry}\n\nIf you did not request this, you can ignore this email."),
         ),
         operation="password_reset",
@@ -126,7 +142,7 @@ async def send_email_change_confirmation(new_email: str, confirm_url: str) -> No
         _Message(
             to=new_email,
             subject="Confirm your new FrontDashboard email",
-            html=Template(EMAIL_CHANGE_LAYOUT_HTML).substitute(
+            html=Template(ACTION_EMAIL_HTML).substitute(
                 title="Confirm your new email",
                 lead=lead,
                 action_url=confirm_url,
@@ -155,7 +171,7 @@ async def send_email_change_notice(old_email: str, new_email: str) -> None:
         _Message(
             to=old_email,
             subject="A change to your FrontDashboard email was requested",
-            html=Template(EMAIL_CHANGE_LAYOUT_HTML).substitute(
+            html=Template(ACTION_EMAIL_HTML).substitute(
                 title="Email change requested",
                 lead=f"{html.escape(lead)} {stop}",
                 action_url=reset_url,
