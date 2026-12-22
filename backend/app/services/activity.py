@@ -13,7 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import ActivityEvent, EventType
 from app.models.dashboard import Dashboard
+from app.models.share import ResourceShare
 from app.models.user import User
+from app.services.shares import dashboard_fanout
+from app.sse.choreography import commit_and_broadcast
 from app.sse.events import build_activity_sse_dict
 
 
@@ -44,6 +47,38 @@ async def build_event_message(
         payload=event_payload,
     )
     return await build_activity_sse_dict(db, activity)
+
+
+async def commit_event(
+    db: AsyncSession,
+    *,
+    event_type: EventType,
+    current_user: User,
+    dashboard: Dashboard,
+    shares: list[ResourceShare],
+    entity_type: str,
+    entity_id: uuid.UUID,
+    payload: dict[str, Any] | None = None,
+    client_id: str | None = None,
+    entity_version: int = 1,
+) -> None:
+    """Commit a dashboard-scoped write with its activity row, then announce it to the dashboard's audience.
+
+    Stage every change first: this is the transaction's one commit. A write that also notifies
+    someone builds its frames and calls `commit_and_broadcast` itself.
+    """
+    message = await build_event_message(
+        db,
+        event_type=event_type,
+        current_user=current_user,
+        dashboard=dashboard,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        payload=payload,
+        client_id=client_id,
+        entity_version=entity_version,
+    )
+    await commit_and_broadcast(db, actor_id=current_user.id, fanouts=[dashboard_fanout(message, dashboard, shares)])
 
 
 def log_event(

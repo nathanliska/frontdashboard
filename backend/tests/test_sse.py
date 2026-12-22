@@ -16,8 +16,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.activity import EventType
 from app.services.activity import current_event_id
 from app.sse.events import connected_dict
-from app.sse.manager import _QUEUE_MAX, OVERFLOW_SENTINEL, REVOKED_SENTINEL, SseManager
-from tests.helpers import register_user
+from app.sse.manager import _QUEUE_MAX, OVERFLOW_SENTINEL, REVOKED_SENTINEL, SseManager, manager
+from tests.helpers import (
+    MemberFactory,
+    create_calendar_event,
+    create_dashboard,
+    create_list,
+    register_user,
+    share_dashboard,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -612,3 +619,25 @@ async def test_revocation_reaches_a_client_with_a_full_queue() -> None:
 
     assert client.queue.qsize() == 1
     assert client.queue.get_nowait() is REVOKED_SENTINEL
+
+
+async def test_a_write_is_announced_to_everyone_on_the_dashboard(
+    auth_client: AsyncClient, accounts: MemberFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Too narrow an audience is invisible to the writer: only other people's tabs go stale."""
+    dashboard = await create_dashboard(auth_client)
+    member = await accounts("sse-audience@example.com")
+    await share_dashboard(auth_client, dashboard["id"], member)
+    everyone = {uuid.UUID((await client.get("/api/auth/me")).json()["id"]) for client in (auth_client, member)}
+
+    audiences: dict[str, set[uuid.UUID]] = {}
+
+    async def record(message: dict, *, user_ids: set[uuid.UUID], actor_id: uuid.UUID) -> None:
+        audiences[message["event"]] = user_ids
+
+    monkeypatch.setattr(manager, "broadcast", record)
+    await auth_client.patch(f"/api/dashboards/{dashboard['id']}", json={"name": "Renamed"})
+    await create_list(auth_client, dashboard["id"])
+    await create_calendar_event(auth_client, dashboard["id"])
+
+    assert audiences == {"dashboard.updated": everyone, "list.created": everyone, "calendar.event.created": everyone}
