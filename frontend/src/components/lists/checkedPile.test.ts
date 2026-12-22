@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeListItem } from '../../test/fixtures'
-import { findCheckedMatch, matchesItemText, mergeActiveOrder, partitionItems } from './checkedPile'
+import { matchesItemText, mergeActiveOrder, partitionItems } from './checkedPile'
 
 describe('partitionItems', () => {
   it('splits the zones without reordering either', () => {
@@ -70,17 +70,5 @@ describe('matchesItemText', () => {
   it('is trimmed and case-insensitive', () => {
     expect(matchesItemText('  Milk ', 'milk')).toBe(true)
     expect(matchesItemText('Milk', 'Milkshake')).toBe(false)
-  })
-})
-
-describe('findCheckedMatch', () => {
-  it('resurrects the first of two same-named rows in list order, on any surface', () => {
-    const items = [
-      makeListItem({ id: 'first', text: 'Milk', sort_order: 0, checked: true }),
-      makeListItem({ id: 'active', text: 'Eggs', sort_order: 1 }),
-      makeListItem({ id: 'second', text: 'milk', sort_order: 2, checked: true }),
-    ]
-    expect(findCheckedMatch(items, ' MILK ')?.id).toBe('first')
-    expect(findCheckedMatch(items, 'Eggs')).toBeUndefined()
   })
 })

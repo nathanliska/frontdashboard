@@ -146,7 +146,7 @@ export async function apiRestoreEvent(eventId: string): Promise<CalendarEvent> {
 /**
  * @knipignore Child-resource sharing is dashboard-inherited: the backend
  * `/calendar/events/{id}/shares` endpoints are deliberate 409 stubs, so these wrappers are
- * intentionally unused scaffolding rather than dead code. See CLAUDE.md "Sharing model".
+ * intentionally unused scaffolding rather than dead code. See FDR-004 §3.
  */
 export async function apiGetEventShares(eventId: string): Promise<ResourceAccessSummary> {
   const res = await apiFetch(`/api/calendar/events/${eventId}/shares`)

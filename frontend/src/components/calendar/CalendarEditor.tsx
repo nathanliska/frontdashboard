@@ -23,8 +23,8 @@ import {
   inferDurationUnit,
   parseDurationValue,
   stepDurationMinutes,
-  toLocalDateTimeValue,
 } from '../../utils/calendar/calendarEditorDurationUtils'
+import { toLocalInputValue } from '../../utils/calendar/calendarUtils'
 import { cn } from '../../utils/shared/cn'
 import { CalendarEditorParticipantsSection } from './CalendarEditorParticipantsSection'
 import { CalendarEditorRepeatSection } from './CalendarEditorRepeatSection'
@@ -163,7 +163,7 @@ export const CalendarEditor = memo(function CalendarEditor({
       const newEnd = new Date(value)
       if (!Number.isNaN(newEnd.getTime())) {
         newEnd.setMinutes(newEnd.getMinutes() + durationMinutes)
-        setEndsAt(toLocalDateTimeValue(newEnd))
+        setEndsAt(toLocalInputValue(newEnd))
       }
     }
   }
@@ -187,7 +187,7 @@ export const CalendarEditor = memo(function CalendarEditor({
   function applyDurationMinutes(minutes: number) {
     const nextEnd = new Date(parsedStart)
     nextEnd.setMinutes(nextEnd.getMinutes() + minutes)
-    setEndsAt(toLocalDateTimeValue(nextEnd))
+    setEndsAt(toLocalInputValue(nextEnd))
   }
 
   function handleDurationValueChange(value: string) {

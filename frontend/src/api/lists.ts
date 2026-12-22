@@ -169,7 +169,7 @@ export async function apiReorderLists(dashboardId: string, listIds: string[]): P
 /**
  * @knipignore Child-resource sharing is dashboard-inherited: the backend
  * `/lists/{id}/shares` endpoints are deliberate 409 stubs, so these wrappers are
- * intentionally unused scaffolding rather than dead code. See CLAUDE.md "Sharing model".
+ * intentionally unused scaffolding rather than dead code. See FDR-004 §3.
  */
 export async function apiGetListShares(listId: string): Promise<ResourceAccessSummary> {
   const res = await apiFetch(`/api/lists/${listId}/shares`)

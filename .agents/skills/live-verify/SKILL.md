@@ -75,7 +75,7 @@ docker compose -f docker-compose.verify.yml exec -T db \
 ```
 
 Login then returns `__Host-session` and `__Host-csrf_token`, which is the point of running
-production: the dev stack never exercises the prefixed-cookie path. `make seed` is an unimplemented stub — don't reach for it.
+production: the dev stack never exercises the prefixed-cookie path.
 
 Worth knowing for the browser step: `__Host-` requires `Secure`, and browsers only tolerate that over
 plain HTTP because `localhost` counts as a trustworthy origin. If sign-in works by curl but not in

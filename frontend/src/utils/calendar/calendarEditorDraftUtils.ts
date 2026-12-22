@@ -1,5 +1,6 @@
 import type { CalendarEvent, UpdateCalendarEventInput } from '../../api/calendar'
 import type { RecurrenceRule } from '../../api/generated/contract'
+import { getDurationMinutes } from './calendarEditorDurationUtils'
 import { dateKey, defaultLocalDateTime, toLocalInputValue } from './calendarUtils'
 
 // Derived, so a frequency added backend-side reaches the editor instead of diverging quietly.
@@ -55,8 +56,8 @@ export function createCalendarEditorDraftFromEvent(event: CalendarEvent): Calend
     title: event.title,
     description: event.description ?? '',
     eventLocation: event.location ?? '',
-    startsAt: toLocalDateTimeInput(startsAt),
-    endsAt: toLocalDateTimeInput(endsAt),
+    startsAt: toLocalInputValue(new Date(startsAt)),
+    endsAt: toLocalInputValue(new Date(endsAt)),
     allDay: event.all_day,
     recurrenceMode: event.recurrence?.frequency ?? 'none',
     recurrenceInterval: String(event.recurrence?.interval ?? 1),
@@ -88,8 +89,8 @@ export function syncCreateDraftToSelectedDate({
   const fallbackDraft = createDefaultCalendarEditorDraft(selectedDate)
   const nextStartsAt = applyDateToDateTimeInput(startsAt, selectedDate) ?? fallbackDraft.startsAt
   const durationToPreserve =
-    getDurationMinutesValue(startsAt, endsAt) ??
-    getDurationMinutesValue(fallbackDraft.startsAt, fallbackDraft.endsAt) ??
+    getDurationMinutes(startsAt, endsAt) ??
+    getDurationMinutes(fallbackDraft.startsAt, fallbackDraft.endsAt) ??
     60
 
   const nextStartDate = new Date(nextStartsAt)
@@ -98,7 +99,7 @@ export function syncCreateDraftToSelectedDate({
 
   return {
     startsAt: nextStartsAt,
-    endsAt: toLocalDateTimeValue(nextEndDate),
+    endsAt: toLocalInputValue(nextEndDate),
     recurrenceWeekdays: syncWeeklySelectionWithStartDate(
       recurrenceMode,
       startsAt,
@@ -208,7 +209,7 @@ function deriveRecurrenceEndDate(
         return ''
     }
   }
-  return toLocalDateInput(date.toISOString())
+  return dateKey(date)
 }
 
 function toRecurrenceUntilIso(value: string): string {
@@ -238,43 +239,19 @@ function createDefaultEventWindow(baseDate?: Date): {
   }
 }
 
-function toLocalDateInput(value: string): string {
-  const date = new Date(value)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
-function getDurationMinutesValue(startsAt: string, endsAt: string): number | null {
-  const start = new Date(startsAt)
-  const end = new Date(endsAt)
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return null
-  return Math.round((end.getTime() - start.getTime()) / 60000)
-}
-
 function applyDateToDateTimeInput(value: string, targetDate: Date): string | null {
   const current = new Date(value)
   if (Number.isNaN(current.getTime())) return null
 
   const next = new Date(targetDate)
   next.setHours(current.getHours(), current.getMinutes(), 0, 0)
-  return toLocalDateTimeValue(next)
-}
-
-function toLocalDateTimeValue(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-    date.getDate(),
-  ).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(
-    date.getMinutes(),
-  ).padStart(2, '0')}`
-}
-
-function toLocalDateValue(date: Date): string {
-  return toLocalDateTimeValue(date).slice(0, 10)
+  return toLocalInputValue(next)
 }
 
 /** `date` shifted by whole days, in local time — month/year rollover handled by Date itself. */
 export function shiftDateValue(date: string, days: number): string {
   const [year, month, day] = date.split('-').map(Number)
-  return toLocalDateValue(new Date(year, month - 1, day + days))
+  return dateKey(new Date(year, month - 1, day + days))
 }
 
 export function daysBetweenDateValues(from: string, to: string): number {
@@ -293,7 +270,7 @@ export function inclusiveAllDayEndDate(startsAt: string, endsAt: string): string
   const startDate = startsAt.slice(0, 10)
   const end = new Date(endsAt)
   if (Number.isNaN(end.getTime())) return startDate
-  const lastCoveredDate = toLocalDateValue(new Date(end.getTime() - 1))
+  const lastCoveredDate = dateKey(new Date(end.getTime() - 1))
   // Clamp only against a real start — a mid-edit cleared start must not eat a valid end.
   const startIsDate = /^\d{4}-\d{2}-\d{2}$/.test(startDate)
   return startIsDate && lastCoveredDate < startDate ? startDate : lastCoveredDate
@@ -340,11 +317,6 @@ export function formatEndDateLabel(value: string): string {
     day: 'numeric',
     year: 'numeric',
   }).format(new Date(`${value}T12:00:00`))
-}
-
-function toLocalDateTimeInput(value: string): string {
-  const date = new Date(value)
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
 /** The recurrence rule a draft describes, or null when it does not repeat. */
