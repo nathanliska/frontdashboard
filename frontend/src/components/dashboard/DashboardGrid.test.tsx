@@ -767,16 +767,6 @@ describe('DashboardGrid', () => {
     expect(byId.get('widget-1')).toMatchObject({ x: 2 })
   })
 
-  it('shows viewer-friendly empty-state copy on read-only dashboards', () => {
-    render(<DashboardGrid dashboard={makeDashboard()} canEdit={false} />)
-
-    expect(screen.getByText('No widgets yet.')).toBeInTheDocument()
-    expect(screen.getByText('An editor can add widgets to this dashboard.')).toBeInTheDocument()
-    expect(
-      screen.queryByText('Use the button above to add your first widget.'),
-    ).not.toBeInTheDocument()
-  })
-
   it('renders widgets inside direct DOM grid items so drag props can attach', () => {
     render(
       <DashboardGrid

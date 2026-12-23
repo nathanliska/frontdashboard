@@ -6,6 +6,8 @@ import { EmailChangeRow } from '../components/auth/EmailChangeRow'
 import { SessionsPanel } from '../components/auth/SessionsPanel'
 import { PAGE_HEADER_RESERVE } from '../components/layout/pageHeaderReserve'
 import { FormField } from '../components/ui/FormField'
+import { SettingsRow } from '../components/ui/SettingsRow'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
 import { useDashboardStore } from '../stores/dashboard'
@@ -13,6 +15,7 @@ import { toast } from '../stores/toast'
 import { cn } from '../utils/shared/cn'
 
 export function ProfilePage() {
+  usePageTitle('Profile · FrontDashboard')
   const user = useAuthStore((s) => s.user)
   const updateProfile = useAuthStore((s) => s.updateProfile)
   const updatePreferences = useAuthStore((s) => s.updatePreferences)
@@ -162,12 +165,7 @@ export function ProfilePage() {
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-zinc-700 text-lg font-semibold text-zinc-200">
             {user.display_name[0]?.toUpperCase()}
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-base font-medium text-zinc-100">
-              {currentUser.display_name}
-            </p>
-            <p className="truncate text-sm text-zinc-500">{currentUser.email}</p>
-          </div>
+          <h2 className="flex-1 font-medium text-zinc-100">Account</h2>
           <button
             type="button"
             onClick={() => {
@@ -255,26 +253,26 @@ export function ProfilePage() {
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-4 border-t border-zinc-800/80 px-5 py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <LockKeyhole size={15} className="shrink-0 text-zinc-500" />
-            <p className="text-sm font-medium text-zinc-100">Password</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingProfile(false)
-              setEditingPassword((value) => !value)
-              if (editingPassword) {
-                cancelPasswordEdit()
-              }
-            }}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
-          >
-            {editingPassword ? <X size={14} /> : <Pencil size={14} />}
-            {editingPassword ? 'Close' : 'Change'}
-          </button>
-        </div>
+        <SettingsRow
+          icon={LockKeyhole}
+          title="Password"
+          action={
+            <button
+              type="button"
+              onClick={() => {
+                setEditingProfile(false)
+                setEditingPassword((value) => !value)
+                if (editingPassword) {
+                  cancelPasswordEdit()
+                }
+              }}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+            >
+              {editingPassword ? <X size={14} /> : <Pencil size={14} />}
+              {editingPassword ? 'Close' : 'Change'}
+            </button>
+          }
+        />
 
         {editingPassword ? (
           <form
@@ -334,58 +332,51 @@ export function ProfilePage() {
 
         <EmailChangeRow email={currentUser.email} />
 
-        <div className="flex items-center justify-between gap-4 border-t border-zinc-800/80 px-5 py-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <Home size={15} className="mt-0.5 shrink-0 text-zinc-500" />
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-zinc-100">Home dashboard</p>
-              <p className="mt-0.5 truncate text-xs text-zinc-500">{homeDashboardLabel}</p>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            {homeDashboard && (
-              <Link
-                to={ROUTES.dashboard(homeDashboard.id)}
-                className="text-xs text-zinc-500 transition-colors hover:text-zinc-300"
-              >
-                Open
-              </Link>
-            )}
-            {homeDashboardId && (
-              <button
-                type="button"
-                onClick={() => void updatePreferences({ home_dashboard_id: null })}
-                className="text-xs text-zinc-500 transition-colors hover:text-zinc-300"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-        </div>
+        <SettingsRow
+          icon={Home}
+          title="Home dashboard"
+          description={homeDashboardLabel}
+          action={
+            <>
+              {homeDashboard && (
+                <Link
+                  to={ROUTES.dashboard(homeDashboard.id)}
+                  className="text-xs text-zinc-500 transition-colors hover:text-zinc-300"
+                >
+                  Open
+                </Link>
+              )}
+              {homeDashboardId && (
+                <button
+                  type="button"
+                  onClick={() => void updatePreferences({ home_dashboard_id: null })}
+                  className="text-xs text-zinc-500 transition-colors hover:text-zinc-300"
+                >
+                  Clear
+                </button>
+              )}
+            </>
+          }
+        />
 
-        <div className="flex items-center justify-between gap-4 border-t border-zinc-800/80 px-5 py-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <Trash2 size={15} className="mt-0.5 shrink-0 text-zinc-500" />
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-zinc-100">Delete account</p>
-              <p className="mt-0.5 text-xs text-zinc-500">
-                Your own dashboards are deleted for good. What you added to dashboards others own
-                stays, credited to a deleted user.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setDeleteError(undefined)
-              setDeleting((value) => !value)
-            }}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
-          >
-            {deleting ? <X size={14} /> : <Trash2 size={14} />}
-            {deleting ? 'Close' : 'Delete'}
-          </button>
-        </div>
+        <SettingsRow
+          icon={Trash2}
+          title="Delete account"
+          description="Your own dashboards are deleted for good. What you added to dashboards others own stays, credited to a deleted user."
+          action={
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError(undefined)
+                setDeleting((value) => !value)
+              }}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100"
+            >
+              {deleting ? <X size={14} /> : <Trash2 size={14} />}
+              {deleting ? 'Close' : 'Delete'}
+            </button>
+          }
+        />
 
         {deleting ? (
           <form
@@ -425,7 +416,7 @@ function Field({ label, value }: { label: string; value: string }) {
   return (
     <div className="space-y-1">
       <p className="text-xs text-zinc-500">{label}</p>
-      <p className="text-sm text-zinc-200">{value}</p>
+      <p className="text-sm text-zinc-200 wrap-anywhere">{value}</p>
     </div>
   )
 }

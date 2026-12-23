@@ -1,7 +1,7 @@
 # FDR-004: Sharing & Access
 
 **Status:** Active
-**Last reviewed:** 2026-11-21
+**Last reviewed:** 2026-12-22
 
 ## Overview
 
@@ -16,7 +16,8 @@ bound to that dashboard inherit the same access. This replaced an earlier groups
   to look up a user, so nobody can be added without being handed a link.
 - **Redeeming.** Opening the link shows the dashboard name, who invited you, and the role, signed in
   or not; accepting is a separate POST that consumes the code and grants the share. Codes expire, can
-  be revoked while unused, and are shown to the minter exactly once.
+  be revoked while unused, and are shown to the minter exactly once. A dead
+  link suggests asking the sender for a new invitation; a temporary failure suggests a retry.
 - **Children inherit.** Lists and calendar events are visible to exactly the people who can see the
   dashboard they belong to. They have no independent sharing UI.
 - **Unshare and role change.** Access can be revoked or changed; affected users are notified and their

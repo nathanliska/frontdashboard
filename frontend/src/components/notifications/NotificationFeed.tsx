@@ -4,7 +4,7 @@ import { cn } from '../../utils/shared/cn'
 
 type NotificationFeedProps = {
   notifications: Notification[]
-  emptyMessage: string
+  emptyMessage: React.ReactNode
   onOpen: (notification: Notification) => void
   variant?: 'page' | 'panel'
 }
@@ -59,7 +59,7 @@ function NotificationFeedItem({ notification, onOpen, variant }: NotificationFee
           </p>
           <p className="text-xs font-medium text-zinc-200 truncate">{notification.title}</p>
           <p className="text-xs text-zinc-500 mt-0.5 truncate">{notification.body}</p>
-          <p className="text-[10px] text-zinc-700 mt-1">
+          <p className="text-[10px] text-zinc-600 mt-1">
             {new Date(notification.created_at).toLocaleString()}
           </p>
         </div>

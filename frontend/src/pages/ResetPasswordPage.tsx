@@ -1,12 +1,14 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { apiCheckPasswordResetToken, apiConfirmPasswordReset } from '../api/auth'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
 
 type TokenState = 'checking' | 'valid' | 'invalid'
 
 export function ResetPasswordPage() {
+  usePageTitle('Set new password · FrontDashboard')
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token') ?? ''
   const [error, setError] = useState<string | null>(null)
@@ -64,7 +66,7 @@ export function ResetPasswordPage() {
   }
 
   return (
-    <div className="flex h-screen items-center justify-center bg-zinc-950">
+    <div className="flex min-h-dvh items-center justify-center bg-zinc-950 py-6">
       <div className="w-full max-w-sm px-6">
         <h1 className="mb-8 text-center text-2xl font-semibold text-zinc-100">Set new password</h1>
 
@@ -79,7 +81,7 @@ export function ResetPasswordPage() {
             <p className="text-sm text-red-400">
               {token
                 ? 'This reset link has expired, has already been used, or is not valid.'
-                : 'Password reset link is missing a token.'}
+                : 'This reset link is incomplete.'}
             </p>
             <Link
               to={ROUTES.forgotPassword}

@@ -68,7 +68,7 @@ describe('ResetPasswordPage', () => {
   it('does not call the API when the link carries no token', async () => {
     renderAt('')
 
-    expect(await screen.findByText(/missing a token/i)).toBeVisible()
+    expect(await screen.findByText(/reset link is incomplete/i)).toBeVisible()
     await waitFor(() => expect(mockedCheck).not.toHaveBeenCalled())
   })
 })

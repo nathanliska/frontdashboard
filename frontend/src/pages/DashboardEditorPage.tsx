@@ -6,12 +6,11 @@ import { DashboardGrid } from '../components/dashboard/DashboardGrid'
 import { DashboardSettingsModal } from '../components/dashboard/DashboardSettingsModal'
 import { PAGE_HEADER_RESERVE } from '../components/layout/pageHeaderReserve'
 import { LoadingBlock } from '../components/ui/Spinner'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useDashboardStore } from '../stores/dashboard'
 import { boundListId } from '../utils/dashboard/widgetBinding'
 import { cn } from '../utils/shared/cn'
-
-const APP_TITLE = 'FrontDashboard'
 
 export function DashboardEditorPage() {
   const { id } = useParams<{ id: string }>()
@@ -36,12 +35,7 @@ export function DashboardEditorPage() {
     if (id) void loadDashboard(id)
   }, [id, loadDashboard])
 
-  useEffect(() => {
-    document.title = dashboard?.name || APP_TITLE
-    return () => {
-      document.title = APP_TITLE
-    }
-  }, [dashboard?.name])
+  usePageTitle(dashboard?.name || 'FrontDashboard')
 
   useEffect(() => {
     if (!dashboard?.can_edit) {
@@ -115,7 +109,7 @@ export function DashboardEditorPage() {
             <Pencil size={14} />
           </button>
         )}
-        {canEdit && (
+        {canEdit && dashboard.widgets.length > 0 && (
           <button
             type="button"
             onClick={() => setShowAddWidget(true)}
@@ -146,7 +140,27 @@ export function DashboardEditorPage() {
 
       {/* Grid */}
       <div className="flex-1">
-        <DashboardGrid dashboard={dashboard} canEdit={canEdit} />
+        {dashboard.widgets.length ? (
+          <DashboardGrid dashboard={dashboard} canEdit={canEdit} />
+        ) : (
+          <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-center text-sm text-zinc-400">
+            <h2 className="text-lg font-medium text-zinc-100">No widgets yet.</h2>
+            {canEdit ? (
+              <>
+                <p>Start with a list, calendar or clock.</p>
+                <button
+                  type="button"
+                  onClick={() => setShowAddWidget(true)}
+                  className="rounded-md bg-zinc-100 px-4 py-2 font-medium text-zinc-950 hover:bg-white"
+                >
+                  Add your first widget
+                </button>
+              </>
+            ) : (
+              <p>An editor can add widgets to this dashboard.</p>
+            )}
+          </div>
+        )}
       </div>
 
       {showAddWidget && (
