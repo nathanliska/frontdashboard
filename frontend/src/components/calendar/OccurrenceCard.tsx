@@ -10,8 +10,9 @@ export function OccurrenceCard({
   onDelete,
 }: {
   occurrence: CalendarOccurrence
-  onEdit: () => void
-  onDelete: () => void
+  /** Both absent for someone who can see the event but not change it. */
+  onEdit?: () => void
+  onDelete?: () => void
 }) {
   return (
     <article className="group rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-2 sm:px-4 sm:py-3">
@@ -43,24 +44,26 @@ export function OccurrenceCard({
           )}
         </div>
         {/* Revealed on hover where there is one; a touch screen has none, so keeps them shown. */}
-        <div className="flex shrink-0 items-center gap-1 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
-          <button
-            type="button"
-            onClick={onEdit}
-            className="rounded-lg p-2 text-zinc-600 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
-            aria-label={occurrence.recurring ? 'Edit series' : 'Edit event'}
-          >
-            <Pencil size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            className="rounded-lg p-2 text-zinc-600 hover:text-red-400 hover:bg-zinc-800 transition-colors"
-            aria-label={occurrence.recurring ? 'Delete series' : 'Delete event'}
-          >
-            <Trash2 size={14} />
-          </button>
-        </div>
+        {onEdit && onDelete && (
+          <div className="flex shrink-0 items-center gap-1 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
+            <button
+              type="button"
+              onClick={onEdit}
+              className="rounded-lg p-2 text-zinc-600 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+              aria-label={occurrence.recurring ? 'Edit series' : 'Edit event'}
+            >
+              <Pencil size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={onDelete}
+              className="rounded-lg p-2 text-zinc-600 hover:text-red-400 hover:bg-zinc-800 transition-colors"
+              aria-label={occurrence.recurring ? 'Delete series' : 'Delete event'}
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        )}
       </div>
     </article>
   )
