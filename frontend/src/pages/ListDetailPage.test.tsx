@@ -256,3 +256,26 @@ describe('ListDetailPage item reordering', () => {
     })
   })
 })
+
+describe('ListDetailPage without edit access', () => {
+  // What a viewer may still press: the way back, and the two per-device display toggles.
+  const VIEWER_BUTTONS = ['Back to lists', 'Sink checked items into a pile', 'Checked (1)']
+  const enabledButtonNames = () =>
+    screen
+      .getAllByRole<HTMLButtonElement>('button')
+      .filter((button) => !button.disabled)
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent)
+
+  it('shows a viewer the list with nothing that writes, and its text checks nothing', () => {
+    stubDashboardStore({
+      summaries: [makeDashboardSummary({ id: 'dash-1', name: 'Home', can_edit: false })],
+    })
+    showDetail(makeDetail())
+    renderPage()
+    fireEvent.click(screen.getByText('Bread'))
+    expect(updateListItem).not.toHaveBeenCalled()
+    expect(enabledButtonNames()).toEqual(VIEWER_BUTTONS)
+    expect(screen.queryByRole('combobox', { name: 'Add item' })).not.toBeInTheDocument()
+    expect(screen.getByText('View only')).toBeInTheDocument()
+  })
+})

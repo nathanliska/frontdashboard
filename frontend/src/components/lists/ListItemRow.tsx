@@ -13,6 +13,7 @@ export function ListItemRow({
   onSetDueDate,
   onDelete,
   sortable,
+  readOnly = false,
 }: {
   item: ListItem
   onToggleChecked: (itemId: string, checked: boolean) => Promise<void>
@@ -21,6 +22,8 @@ export function ListItemRow({
   onDelete: (itemId: string) => Promise<void>
   /** Absent, the row keeps the handle's footprint anyway, so every row's controls line up. */
   sortable?: SortableRow
+  /** For a viewer: the same row with nothing that writes, and no actions column at its end. */
+  readOnly?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(item.text)
@@ -88,10 +91,13 @@ export function ListItemRow({
     >
       <button
         type="button"
+        disabled={readOnly}
         onClick={() => void onToggleChecked(item.id, !item.checked)}
         className={cn(
           'my-2.5 sm:my-1 shrink-0 size-6 rounded border transition-colors flex items-center justify-center',
-          item.checked ? 'bg-zinc-600 border-zinc-600' : 'border-zinc-600 hover:border-zinc-400',
+          item.checked
+            ? 'bg-zinc-600 border-zinc-600'
+            : 'border-zinc-600 enabled:hover:border-zinc-400',
         )}
         aria-label={item.checked ? 'Uncheck' : 'Check'}
       >
@@ -108,7 +114,7 @@ export function ListItemRow({
           </svg>
         )}
       </button>
-      {editing ? (
+      {editing && !readOnly ? (
         <input
           ref={inputRef}
           name="item-text"
@@ -133,10 +139,11 @@ export function ListItemRow({
           key={item.text}
           text={item.text}
           checked={item.checked}
+          disabled={readOnly}
           onToggle={() => void onToggleChecked(item.id, !item.checked)}
         />
       )}
-      {pickingDate ? (
+      {pickingDate && !readOnly ? (
         <input
           // The input replaces a button the user just activated, so focus has to follow it —
           // without this the keyboard path opens a picker it cannot then reach.
@@ -158,20 +165,21 @@ export function ListItemRow({
       ) : item.due_date ? (
         <button
           type="button"
+          disabled={readOnly}
           onClick={() => setPickingDate(true)}
-          aria-label={`Due ${item.due_date}. Change due date`}
+          aria-label={readOnly ? `Due ${item.due_date}` : `Due ${item.due_date}. Change due date`}
           className={cn(
             'my-2.5 sm:my-1 shrink-0 min-h-6 rounded px-1.5 py-0.5 text-[10px] tabular-nums transition-colors',
             // Overdue only matters while the item is outstanding — a checked item is done, and
             // colouring it red says it still needs attention.
             !item.checked && item.due_date < dateKey(startOfDay(new Date()))
-              ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20'
-              : 'bg-zinc-800 text-zinc-400 hover:text-zinc-200',
+              ? 'bg-red-500/10 text-red-400 enabled:hover:bg-red-500/20'
+              : 'bg-zinc-800 text-zinc-400 enabled:hover:text-zinc-200',
           )}
         >
           {formatCalendarDay(item.due_date)}
         </button>
-      ) : (
+      ) : readOnly ? null : (
         <button
           type="button"
           onClick={() => setPickingDate(true)}
@@ -181,7 +189,7 @@ export function ListItemRow({
           <CalendarPlus size={14} />
         </button>
       )}
-      {confirmingDelete ? (
+      {readOnly ? null : confirmingDelete ? (
         <>
           <button
             type="button"
@@ -221,7 +229,7 @@ export function ListItemRow({
           />
         )
       )}
-      {sortable ? (
+      {readOnly ? null : sortable ? (
         <button
           ref={sortable.setActivatorNodeRef}
           type="button"
@@ -246,10 +254,12 @@ export function ListItemRow({
 function ItemText({
   text,
   checked,
+  disabled,
   onToggle,
 }: {
   text: string
   checked: boolean
+  disabled: boolean
   onToggle: () => void
 }) {
   const [expanded, setExpanded] = useState(false)
@@ -277,14 +287,15 @@ function ItemText({
     <div className="flex-1 min-w-0">
       <button
         type="button"
+        disabled={disabled}
         onClick={onToggle}
         className={cn(
           'block w-full py-3 sm:py-1.5 text-left text-sm transition-colors',
           checked
-            ? 'line-through text-zinc-600 hover:text-zinc-300'
-            : 'text-zinc-300 hover:text-zinc-100',
+            ? 'line-through text-zinc-600 enabled:hover:text-zinc-300'
+            : 'text-zinc-300 enabled:hover:text-zinc-100',
         )}
-        title={checked ? 'Uncheck item' : 'Check item'}
+        title={disabled ? undefined : checked ? 'Uncheck item' : 'Check item'}
       >
         <span ref={textRef} className={cn('wrap-anywhere', expanded ? 'block' : 'line-clamp-4')}>
           {text}

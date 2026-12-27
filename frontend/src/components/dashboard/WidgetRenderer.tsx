@@ -10,10 +10,12 @@ export function WidgetRenderer({
   widget,
   dashboardId,
   isSharedDashboard,
+  canEdit,
 }: {
   widget: DashboardWidget
   dashboardId: string
   isSharedDashboard: boolean
+  canEdit: boolean
 }) {
   // Keyed by widget id so a crashed tile resets when the grid hands this slot a different widget,
   // rather than showing the previous one's error.
@@ -23,7 +25,12 @@ export function WidgetRenderer({
       label={`${widget.widget_type} widget`}
       fallback={(reset) => <CrashedWidget onRetry={reset} />}
     >
-      <WidgetBody widget={widget} dashboardId={dashboardId} isSharedDashboard={isSharedDashboard} />
+      <WidgetBody
+        widget={widget}
+        dashboardId={dashboardId}
+        isSharedDashboard={isSharedDashboard}
+        canEdit={canEdit}
+      />
     </ErrorBoundary>
   )
 }
@@ -32,10 +39,12 @@ function WidgetBody({
   widget,
   dashboardId,
   isSharedDashboard,
+  canEdit,
 }: {
   widget: DashboardWidget
   dashboardId: string
   isSharedDashboard: boolean
+  canEdit: boolean
 }) {
   switch (widget.widget_type) {
     case 'list': {
@@ -47,6 +56,7 @@ function WidgetBody({
           dashboardId={dashboardId}
           widgetId={widget.id}
           config={widget.config}
+          canEdit={canEdit}
         />
       )
     }
@@ -56,7 +66,12 @@ function WidgetBody({
 
     case 'calendar':
       return (
-        <CalendarWidget widgetId={widget.id} dashboardId={dashboardId} config={widget.config} />
+        <CalendarWidget
+          widgetId={widget.id}
+          dashboardId={dashboardId}
+          config={widget.config}
+          canEdit={canEdit}
+        />
       )
 
     case 'agenda':

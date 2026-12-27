@@ -14,6 +14,7 @@ const {
   mockedUseListSummaries,
   sortableListSpy,
   toastSuccess,
+  apiGetListTrash,
 } = vi.hoisted(() => ({
   deleteList: vi.fn(),
   restoreList: vi.fn(),
@@ -21,6 +22,7 @@ const {
   mockedUseListSummaries: vi.fn(),
   sortableListSpy: vi.fn(),
   toastSuccess: vi.fn(),
+  apiGetListTrash: vi.fn(),
 }))
 
 vi.mock('../resources/listData', async (importOriginal) => ({
@@ -33,7 +35,7 @@ vi.mock('../resources/listData', async (importOriginal) => ({
 
 vi.mock('../api/lists', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/lists')>()),
-  apiGetListTrash: () => Promise.resolve([]),
+  apiGetListTrash: () => apiGetListTrash(),
 }))
 
 vi.mock('../components/lists/SortableList', async () => {
@@ -67,6 +69,7 @@ function renderLayout() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  apiGetListTrash.mockResolvedValue([])
   stubDashboardStore({ summaries: [makeDashboardSummary({ id: 'dash-1' })] })
 })
 
@@ -199,5 +202,37 @@ describe('deleting a list', () => {
     // restoreList, not createList — the row is in the trash, so undo brings back the same list
     // with its items, id and share inheritance intact.
     await waitFor(() => expect(restoreList).toHaveBeenCalledWith('groceries', 'dash-1'))
+  })
+})
+
+describe('ListsLayout without edit access', () => {
+  beforeEach(() => {
+    stubDashboardStore({ summaries: [makeDashboardSummary({ id: 'dash-1', can_edit: false })] })
+  })
+
+  it('offers a viewer no way to reorder the lists', () => {
+    showLists(ACTIVE_THREE)
+    renderLayout()
+    expect(screen.queryAllByLabelText('Reorder list')).toHaveLength(0)
+    expect(sortableListSpy).toHaveBeenCalledWith(true, expect.any(Function))
+  })
+
+  it('shows a viewer the trash without restore or delete', async () => {
+    showLists(ACTIVE_THREE)
+    apiGetListTrash.mockResolvedValue([
+      {
+        id: 'gone',
+        name: 'Old list',
+        dashboard_id: 'dash-1',
+        list_type: 'todo',
+        deleted_at: '2026-12-20T00:00:00Z',
+        purge_at: '2099-01-20T00:00:00Z',
+      },
+    ])
+    renderLayout()
+    fireEvent.click(screen.getByRole('button', { name: 'Trash' }))
+    expect(await screen.findByText('Old list')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Restore' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete permanently' })).not.toBeInTheDocument()
   })
 })

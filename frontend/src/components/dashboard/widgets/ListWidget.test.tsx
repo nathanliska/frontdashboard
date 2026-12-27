@@ -42,6 +42,9 @@ function makeListItem(overrides: Partial<ListItem> = {}): ListItem {
   return baseListItem({ text: 'Buy milk', created_at: AT, updated_at: AT, ...overrides })
 }
 
+// A test that swaps in a spy gets the real action back, or later editor tests run against the spy.
+const realUpdateWidget = useDashboardStore.getState().updateWidget
+
 describe('ListWidget', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -57,6 +60,7 @@ describe('ListWidget', () => {
       loading: false,
       loadError: false,
       conflict: false,
+      updateWidget: realUpdateWidget,
     })
   })
 
@@ -78,6 +82,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}
@@ -131,6 +136,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}
@@ -139,6 +145,26 @@ describe('ListWidget', () => {
 
     await screen.findByText('Item 7')
     expect(screen.queryByText('+1 more')).not.toBeInTheDocument()
+  })
+
+  it('gives a viewer nothing that writes, and never saves the tile config on its own', async () => {
+    const updateWidget = vi.fn()
+    useDashboardStore.setState({ updateWidget })
+    // A renamed list leaves the stored config stale, which an editor's tile would write back.
+    apiMocks.apiGetList.mockResolvedValueOnce(makeListDetail({ name: 'Renamed' }))
+    render(
+      <ListWidget
+        canEdit={false}
+        listId="list-1"
+        widgetId="widget-1"
+        config={{ list_name: 'Groceries', list_type: 'todo' }}
+      />,
+    )
+
+    fireEvent.click(await screen.findByText('Buy milk'))
+    expect(apiMocks.apiUpdateItem).not.toHaveBeenCalled()
+    expect(updateWidget).not.toHaveBeenCalled()
+    expect(screen.queryByRole('combobox', { name: 'Add item' })).not.toBeInTheDocument()
   })
 
   it('hides checked rows behind a collapsed Checked (N) peek by default', async () => {
@@ -158,6 +184,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}
@@ -191,6 +218,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}
@@ -219,6 +247,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}
@@ -253,6 +282,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}
@@ -287,6 +317,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}
@@ -312,6 +343,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}
@@ -340,6 +372,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}
@@ -368,6 +401,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}
@@ -391,6 +425,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}
@@ -415,6 +450,7 @@ describe('ListWidget', () => {
 
     render(
       <ListWidget
+        canEdit
         listId="list-1"
         widgetId="widget-1"
         config={{ list_name: 'Groceries', list_type: 'todo' }}

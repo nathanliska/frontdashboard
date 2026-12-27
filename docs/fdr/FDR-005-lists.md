@@ -15,7 +15,11 @@ master/detail UI and surfaced on dashboards via the list widget ([FDR-003](FDR-0
   mobile slide navigation. Editors can create the first list directly from an empty view. A type
   filter that hides every result offers **Clear filter**. Creating a list returns to Active with
   all types visible. Item text wraps to four lines, then offers **Show more**;
-  edit and delete are in the row menu. The sidebar shows viewers no rename or trash controls.
+  edit and delete are in the row menu.
+- **Viewers see lists read-only.** No add box, row menu, drag handles, rename, reorder, or trash
+  restore and purge; checkbox state and due dates show as static text, and the header says **View
+  only**. The trash itself stays readable, as the server allows. Until the dashboard's role is
+  known the page renders read-only, so a control is never offered and then withdrawn.
 - **Item metadata.** Items support check/uncheck, due date, priority, category, assignee, and a manual
   sort order.
 - **Due dates are the agenda's reminder source.** A `due_date` is a bare `YYYY-MM-DD` calendar day —

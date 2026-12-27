@@ -97,6 +97,7 @@ export function WidgetContainer({
             widget={widget}
             dashboardId={dashboardId}
             isSharedDashboard={isSharedDashboard}
+            canEdit={canEdit}
           />
         )}
       </div>
