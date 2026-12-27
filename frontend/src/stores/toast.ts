@@ -12,6 +12,8 @@ export type ToastType = 'success' | 'error' | 'info'
 export interface ToastAction {
   label: string
   onAction: () => void
+  /** Runs when the offer lapses — timed out or dismissed — so the toast's life is its window. */
+  onExpire?: () => void
 }
 
 interface Toast {
@@ -48,8 +50,11 @@ function clearDismissTimer(id: number): void {
 
 interface ToastState {
   toasts: Toast[]
-  toast: (message: string, type?: ToastType, action?: ToastAction) => void
+  /** Returns the toast's id, for a caller that may need to withdraw it early. */
+  toast: (message: string, type?: ToastType, action?: ToastAction) => number
   dismiss: (id: number) => void
+  /** Take the toast's action: it leaves without counting as lapsed. */
+  takeAction: (id: number) => void
 }
 
 export const useToastStore = create<ToastState>()((set) => ({
@@ -65,17 +70,31 @@ export const useToastStore = create<ToastState>()((set) => ({
         () => {
           dismissTimers.delete(id)
           set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
+          action?.onExpire?.()
         },
         action ? ACTION_DISMISS_MS : AUTO_DISMISS_MS,
       ),
     )
+    return id
   },
 
   dismiss(id) {
-    clearDismissTimer(id)
-    set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
+    const action = remove(id)
+    action?.onExpire?.()
+  },
+
+  takeAction(id) {
+    const action = remove(id)
+    action?.onAction()
   },
 }))
+
+function remove(id: number): ToastAction | undefined {
+  clearDismissTimer(id)
+  const action = useToastStore.getState().toasts.find((t) => t.id === id)?.action
+  useToastStore.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
+  return action
+}
 
 /**
  * Cancel every pending auto-dismiss and empty the store.
@@ -101,4 +120,5 @@ export const toast = {
   error: (msg: string, action?: ToastAction) =>
     useToastStore.getState().toast(msg, 'error', action),
   info: (msg: string, action?: ToastAction) => useToastStore.getState().toast(msg, 'info', action),
+  dismiss: (id: number) => useToastStore.getState().dismiss(id),
 }

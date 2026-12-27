@@ -27,12 +27,22 @@ export function ListSidebarRow({
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const cancelDeleteRef = useRef<HTMLButtonElement>(null)
+  const trashRef = useRef<HTMLButtonElement>(null)
+  const wasConfirmingDelete = useRef(false)
 
   useEffect(() => {
     if (!editing) return
     inputRef.current?.focus()
     inputRef.current?.select()
   }, [editing])
+
+  // Each side replaces the button that had focus, which would otherwise drop to the page body.
+  useEffect(() => {
+    if (confirmingDelete) cancelDeleteRef.current?.focus()
+    else if (wasConfirmingDelete.current) trashRef.current?.focus()
+    wasConfirmingDelete.current = confirmingDelete
+  }, [confirmingDelete])
 
   function startEditing() {
     setConfirmingDelete(false)
@@ -76,7 +86,8 @@ export function ListSidebarRow({
         if (!editing) onSelect(list.id)
       }}
       onKeyDown={(event) => {
-        if (editing) return
+        // A key pressed on one of the row's own buttons is that button's, not the row's.
+        if (editing || event.target !== event.currentTarget) return
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
           onSelect(list.id)
@@ -135,21 +146,20 @@ export function ListSidebarRow({
                   setConfirmingDelete(false)
                   void onDelete(list.id)
                 }}
-                title="Confirm move to trash"
-                className="p-1.5 text-zinc-500 hover:text-red-400"
+                className="rounded px-2 py-1 text-xs font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300"
               >
-                <Check size={13} />
+                Move to trash
               </button>
               <button
+                ref={cancelDeleteRef}
                 type="button"
                 onClick={(event) => {
                   event.stopPropagation()
                   setConfirmingDelete(false)
                 }}
-                title="Cancel"
-                className="p-1.5 text-zinc-500 hover:text-zinc-300"
+                className="rounded px-2 py-1 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
               >
-                <X size={13} />
+                Cancel
               </button>
             </>
           ) : editing ? (
@@ -191,6 +201,7 @@ export function ListSidebarRow({
                 <Pencil size={13} />
               </button>
               <button
+                ref={trashRef}
                 type="button"
                 onClick={(event) => {
                   event.stopPropagation()

@@ -87,7 +87,8 @@ _Last updated: 2026-12-22_
 - Master/detail UI with nested routes and mobile slide nav; items carry check, due date, priority,
   category, assignee and a manual sort order, which is the only stored order.
 - Deleting a list moves it to the trash (30 days, restorable; the sidebar's **Active/Trash**
-  selector lists it). Deleting an item removes the row outright.
+  selector lists it). Deleting an item hides it at once with **Undo** on the toast; the row is
+  removed outright once that lapses.
 - **Drag-and-drop reorder** of items and of lists, with keyboard support, through two
   transactional renumber endpoints that 409 unless the submitted id set matches exactly. The
   dashboard list widget is deliberately not reorderable.

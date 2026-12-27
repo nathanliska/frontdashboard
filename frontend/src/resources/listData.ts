@@ -36,6 +36,12 @@ import {
   markDashboardListsChanged,
   resetDashboardListsBatch,
 } from './dashboardListsBatch'
+import {
+  type PendingItemDelete,
+  pendingItemDeletes,
+  withoutPendingCounts,
+  withoutPendingItems,
+} from './pendingItemDeletes'
 import { registerResourceReset } from './resetRegistry'
 import { createScopedQuery } from './scopedQuery'
 
@@ -54,7 +60,7 @@ type ListDetailScope = {
 const listSummariesQuery = createScopedQuery<ListSummariesScope, ListSummary[]>({
   getKey: (scope) => scope.dashboardId,
   fetcher: async (scope) => {
-    if (!scope.withItems) return apiGetLists(scope.dashboardId)
+    if (!scope.withItems) return withoutPendingCounts(await apiGetLists(scope.dashboardId))
     return (await loadDashboardLists(scope.dashboardId)).map(toSummary)
   },
   fallbackErrorMessage: 'Failed to load lists.',
@@ -64,9 +70,12 @@ const listDetailQuery = createScopedQuery<ListDetailScope, ListDetail>({
   getKey: (scope) => scope.listId,
   fetcher: async (scope) => {
     // Only a first load rides the batch: a refetch wants this one list, not every list.
-    if (!scope.dashboardId || hasListDetail(scope.listId)) return apiGetList(scope.listId)
+    if (!scope.dashboardId || hasListDetail(scope.listId)) {
+      return withoutPendingItems(await apiGetList(scope.listId))
+    }
     const lists = await loadDashboardLists(scope.dashboardId)
-    return lists.find((list) => list.id === scope.listId) ?? apiGetList(scope.listId)
+    const held = lists.find((list) => list.id === scope.listId)
+    return held ?? withoutPendingItems(await apiGetList(scope.listId))
   },
   fallbackErrorMessage: 'Failed to load list.',
 })
@@ -346,23 +355,111 @@ export async function updateListItem(
   }
 }
 
-export async function deleteListItem(listId: string, itemId: string): Promise<void> {
+/**
+ * Delete an item with a window to take it back: it leaves every cache now, and the DELETE goes
+ * out only once the Undo toast lapses, so Undo needs nothing from the server.
+ */
+export function deleteListItem(listId: string, itemId: string): void {
+  const detail = listDetailQuery.getState({ listId }).data
+  const item = detail?.items.find((held) => held.id === itemId)
+  if (!detail || !item || pendingItemDeletes.has(itemId)) return
+  const index = fullOrder(listId, detail.items).indexOf(itemId)
+
+  const toastId = toast.success(`Deleted "${clip(item.text)}"`, {
+    label: 'Undo',
+    onAction: () => undoItemDelete(itemId),
+    onExpire: () => void commitItemDelete(itemId),
+  })
+  pendingItemDeletes.set(itemId, { listId, item, index, toastId, sending: false })
+  hideItem(listId, itemId, detail.dashboard_id)
+}
+
+function clip(text: string): string {
+  return text.length > 40 ? `${text.slice(0, 39)}…` : text
+}
+
+/**
+ * The list as the server holds it: the rows on screen with each pending delete back in its seat.
+ * Seats are counted in this full order, so items deleted together go back where they each sat.
+ */
+function fullOrder(
+  listId: string,
+  shown: { id: string }[],
+  restoring?: PendingItemDelete,
+): string[] {
+  const held = [...pendingItemDeletes.values()].filter((pending) => pending.listId === listId)
+  if (restoring) held.push(restoring)
+  held.sort((a, b) => a.index - b.index)
+  const ids = shown.map((row) => row.id)
+  for (const pending of held) ids.splice(Math.min(pending.index, ids.length), 0, pending.item.id)
+  return ids
+}
+
+function hideItem(listId: string, itemId: string, dashboardId: string): void {
+  patchListDetailById(listId, (detail) => ({
+    ...detail,
+    items: detail.items.filter((item) => item.id !== itemId),
+    item_count: Math.max(0, detail.item_count - 1),
+  }))
+  removeAgendaItems([itemId], dashboardId)
+  patchListSummaryById(listId, (list) => ({
+    ...list,
+    item_count: Math.max(0, list.item_count - 1),
+  }))
+}
+
+/** Put a taken pending item back in its seat, and on the agenda if its due date had it there. */
+function showItem(pending: PendingItemDelete): void {
+  const { listId, item } = pending
+  if (!hasListDetail(listId)) return
+  patchListDetailById(listId, (detail) => {
+    if (detail.items.some((held) => held.id === item.id)) return detail
+    const byId = new Map([...detail.items, item].map((row) => [row.id, row]))
+    const items = fullOrder(listId, detail.items, pending)
+      .filter((id) => !pendingItemDeletes.has(id))
+      .flatMap((id) => byId.get(id) ?? [])
+    return { ...detail, items, item_count: detail.item_count + 1 }
+  })
+  patchListSummaryById(listId, (list) => ({ ...list, item_count: list.item_count + 1 }))
+  if (item.due_date) patchAgendaFromListDetail(listId, item)
+}
+
+function undoItemDelete(itemId: string): void {
+  const pending = pendingItemDeletes.get(itemId)
+  if (!pending || pending.sending) return
+  pendingItemDeletes.delete(itemId)
+  showItem(pending)
+}
+
+async function commitItemDelete(itemId: string): Promise<void> {
+  const pending = pendingItemDeletes.get(itemId)
+  if (!pending || pending.sending) return
+  // Still hidden while it is in flight: a read the server answers first must not bring it back.
+  pending.sending = true
+  // Sent early, the toast would still offer an Undo that can no longer work.
+  toast.dismiss(pending.toastId)
+  const generation = currentSessionGeneration()
   try {
-    await apiDeleteItem(listId, itemId)
+    await apiDeleteItem(pending.listId, itemId)
     markDashboardListsChanged()
-    patchListDetailById(listId, (detail) => ({
-      ...detail,
-      items: detail.items.filter((item) => item.id !== itemId),
-      item_count: Math.max(0, detail.item_count - 1),
-    }))
-    removeAgendaItems([itemId], listDetailQuery.getState({ listId }).data?.dashboard_id)
-    patchListSummaryById(listId, (list) => ({
-      ...list,
-      item_count: Math.max(0, list.item_count - 1),
-    }))
-  } catch {
-    toast.error('Failed to delete item.')
+    pendingItemDeletes.delete(itemId)
+  } catch (error) {
+    pendingItemDeletes.delete(itemId)
+    // Someone else's delete, or the list's, got there first: the item is gone either way.
+    if (error instanceof ApiError && error.status === 404) return
+    if (generation !== currentSessionGeneration()) return
+    showItem(pending)
+    toast.error(`Couldn't delete "${clip(pending.item.text)}".`)
   }
+}
+
+// Hidden is the last point a page is sure to run, closing included: send what is pending then,
+// or a tab closed inside the window would quietly keep the item.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden') return
+    for (const itemId of [...pendingItemDeletes.keys()]) void commitItemDelete(itemId)
+  })
 }
 
 // Counts reorders per target, so a save that answers late can tell a newer local reorder began.
@@ -394,7 +491,13 @@ export async function reorderListItems(listId: string, orderedIds: string[]): Pr
 
   applyOrder()
   try {
-    await apiReorderItems(listId, orderedIds)
+    await apiReorderItems(
+      listId,
+      fullOrder(
+        listId,
+        orderedIds.map((id) => ({ id })),
+      ),
+    )
     markDashboardListsChanged()
     // A reload that answered before the save landed may have put the old order back. Any other
     // order, or a reorder started since, is newer than ours, so it stays.

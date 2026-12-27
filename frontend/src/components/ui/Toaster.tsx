@@ -17,6 +17,7 @@ const STYLES: Record<ToastType, string> = {
 export function Toaster() {
   const toasts = useToastStore((s) => s.toasts)
   const dismiss = useToastStore((s) => s.dismiss)
+  const takeAction = useToastStore((s) => s.takeAction)
 
   // The region stays mounted even when empty: screen readers only announce changes inside an
   // aria-live region that already existed, so conditionally mounting it swallowed every first
@@ -41,10 +42,7 @@ export function Toaster() {
             {t.action ? (
               <button
                 type="button"
-                onClick={() => {
-                  dismiss(t.id)
-                  t.action?.onAction()
-                }}
+                onClick={() => takeAction(t.id)}
                 className="shrink-0 font-medium underline underline-offset-2 hover:opacity-80 transition-opacity"
               >
                 {t.action.label}

@@ -1,4 +1,5 @@
 import { apiGetListDetails, type ListDetail } from '../api/lists'
+import { withoutPendingItems } from './pendingItemDeletes'
 import { registerResourceReset } from './resetRegistry'
 import { createScopedQuery } from './scopedQuery'
 
@@ -6,7 +7,7 @@ import { createScopedQuery } from './scopedQuery'
 // always read the network, and the entry is what lets them share one request and tell it is old.
 const batchQuery = createScopedQuery<{ dashboardId: string }, ListDetail[]>({
   getKey: (scope) => scope.dashboardId,
-  fetcher: (scope) => apiGetListDetails(scope.dashboardId),
+  fetcher: async (scope) => (await apiGetListDetails(scope.dashboardId)).map(withoutPendingItems),
   fallbackErrorMessage: 'Failed to load lists.',
 })
 

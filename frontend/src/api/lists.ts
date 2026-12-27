@@ -139,7 +139,8 @@ export async function apiUpdateItem(
 export async function apiDeleteItem(listId: string, itemId: string): Promise<void> {
   await requestVoid(
     `/api/lists/${listId}/items/${itemId}`,
-    { method: 'DELETE' },
+    // Sent at the end of the Undo window, which closing the tab can cut short.
+    { method: 'DELETE', keepalive: true },
     'Failed to delete item',
   )
 }

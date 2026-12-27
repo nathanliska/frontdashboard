@@ -9,7 +9,7 @@ function renderRow(item = makeListItem({ text: 'Buy milk' }), overrides = {}) {
     onToggleChecked: vi.fn().mockResolvedValue(undefined),
     onRename: vi.fn().mockResolvedValue(undefined),
     onSetDueDate: vi.fn().mockResolvedValue(undefined),
-    onDelete: vi.fn().mockResolvedValue(undefined),
+    onDelete: vi.fn(),
     ...overrides,
   }
   render(
@@ -17,7 +17,7 @@ function renderRow(item = makeListItem({ text: 'Buy milk' }), overrides = {}) {
       <ListItemRow item={item} {...handlers} />
     </ul>,
   )
-  return handlers
+  return { ...handlers, item }
 }
 
 it('keeps focus in the editor when the actions menu closes', async () => {
@@ -28,16 +28,11 @@ it('keeps focus in the editor when the actions menu closes', async () => {
   expect(handlers.onRename).not.toHaveBeenCalled()
 })
 
-it('moves focus to Cancel when confirming a delete, and back to the menu after', async () => {
-  renderRow()
+it('deletes from the menu in one step, since the toast offers Undo', async () => {
+  const handlers = renderRow()
   fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Buy milk' }), { key: 'Enter' })
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete item' }))
-  // The menu hands focus back on a timer, so check once that has run.
-  await new Promise((resolve) => setTimeout(resolve, 10))
-  const cancel = screen.getByRole('button', { name: 'Cancel delete item' })
-  expect(cancel).toHaveFocus()
-  fireEvent.click(cancel)
-  expect(screen.getByRole('button', { name: 'Actions for Buy milk' })).toHaveFocus()
+  expect(handlers.onDelete).toHaveBeenCalledExactlyOnceWith(handlers.item.id)
 })
 
 describe('ListItemRow long text', () => {

@@ -187,9 +187,9 @@ describe('deleting a list', () => {
   it('offers an undo that restores the list rather than recreating it', async () => {
     renderLayout()
 
-    // The row confirms inline: trash icon, then a check.
+    // The row confirms inline: trash icon, then the labelled button.
     fireEvent.click(await screen.findByTitle('Move to trash'))
-    fireEvent.click(await screen.findByTitle('Confirm move to trash'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to trash' }))
 
     await waitFor(() => expect(deleteList).toHaveBeenCalledWith('groceries', 'dash-1'))
 

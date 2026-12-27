@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import type { ListDetail } from '../api/lists'
@@ -195,6 +195,26 @@ describe('ListDetailPage checked pile', () => {
     fireEvent.submit(input)
     expect(updateListItem).toHaveBeenCalledWith('list-1', 'item-milk', { checked: false })
     expect(addListItem).not.toHaveBeenCalled()
+  })
+})
+
+describe('ListDetailPage deleting an item', () => {
+  it('hands focus to the next row once the deleted one, and its open menu, are gone', async () => {
+    const detail = makeDetail()
+    showDetail(detail)
+    deleteListItem.mockImplementation(() =>
+      showDetail({ ...detail, items: detail.items.filter((item) => item.id !== 'item-bread') }),
+    )
+    renderPage()
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Bread' }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete item' }))
+    // The menu hands focus back on a timer, so check once that has run.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+
+    expect(deleteListItem).toHaveBeenCalledWith('list-1', 'item-bread')
+    expect(screen.queryByText('Bread')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Actions for Eggs' })).toHaveFocus()
   })
 })
 
