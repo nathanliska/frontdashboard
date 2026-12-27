@@ -96,9 +96,9 @@ describe('the page a change-of-email link opens', () => {
     expect(screen.getByRole('alert')).not.toHaveTextContent(/failed to/i)
   })
 
-  it('disables the button for a link with no token', () => {
+  it('omits the button for a link with no token', () => {
     open('')
-    expect(screen.getByRole('button', { name: /confirm email/i })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /confirm email/i })).toBeNull()
     expect(screen.getByRole('alert')).toHaveTextContent(/incomplete/i)
   })
 })

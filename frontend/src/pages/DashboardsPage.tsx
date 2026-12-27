@@ -8,14 +8,17 @@ import { DashboardSettingsModal } from '../components/dashboard/DashboardSetting
 import { PAGE_HEADER_RESERVE } from '../components/layout/pageHeaderReserve'
 import { LoadingBlock } from '../components/ui/Spinner'
 import { TrashRow } from '../components/ui/TrashRow'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
 import { confirm } from '../stores/confirm'
 import { useDashboardStore } from '../stores/dashboard'
 import { toast } from '../stores/toast'
 import { cn } from '../utils/shared/cn'
+import { shortName } from '../utils/shared/shortName'
 
 export function DashboardsPage() {
+  usePageTitle('Dashboards · FrontDashboard')
   const summaries = useDashboardStore((s) => s.summaries)
   const summariesLoading = useDashboardStore((s) => s.summariesLoading)
   const loadSummaries = useDashboardStore((s) => s.loadSummaries)
@@ -96,7 +99,7 @@ export function DashboardsPage() {
     const message = `Move "${dashboard.name}" to the trash? Its lists and calendar events go with it. You can restore it from the trash for 30 days.`
     if (!(await confirm(message, { confirmLabel: 'Move to trash' }))) return
     if (await deleteDashboard(dashboard.id)) {
-      toast.success(`Moved "${dashboard.name}" to the trash.`, {
+      toast.success(`Moved "${shortName(dashboard.name)}" to the trash.`, {
         label: 'Undo',
         onAction: () => void handleUndoDelete(dashboard),
       })
@@ -105,7 +108,7 @@ export function DashboardsPage() {
 
   async function handleUndoDelete(dashboard: DashboardSummary) {
     if (await restoreDashboard(dashboard.id)) {
-      toast.success(`Restored "${dashboard.name}".`)
+      toast.success(`Restored "${shortName(dashboard.name)}".`)
     }
   }
 
@@ -114,7 +117,7 @@ export function DashboardsPage() {
     const message = `Leave "${dashboard.name}"? You will lose access until someone shares it with you again.`
     if (!(await confirm(message, { confirmLabel: 'Leave dashboard' }))) return
     if (await leaveDashboard(dashboard.id)) {
-      toast.success(`Left "${dashboard.name}".`)
+      toast.success(`Left "${shortName(dashboard.name)}".`)
     }
   }
 
@@ -122,7 +125,7 @@ export function DashboardsPage() {
     setRestoringId(trashed.id)
     try {
       if (await restoreDashboard(trashed.id)) {
-        toast.success(`Restored "${trashed.name}".`)
+        toast.success(`Restored "${shortName(trashed.name)}".`)
       }
     } finally {
       setRestoringId(null)
@@ -136,7 +139,7 @@ export function DashboardsPage() {
     setPurgingId(trashed.id)
     try {
       if (await purgeDashboard(trashed.id)) {
-        toast.success(`Permanently deleted "${trashed.name}".`)
+        toast.success(`Permanently deleted "${shortName(trashed.name)}".`)
       }
     } finally {
       setPurgingId(null)
@@ -151,11 +154,13 @@ export function DashboardsPage() {
     <div className="flex flex-col h-full gap-6">
       <div
         className={cn(
-          'flex items-center justify-between gap-3 shrink-0 min-h-10',
+          'flex flex-wrap items-center justify-between gap-3 shrink-0 min-h-10',
           PAGE_HEADER_RESERVE,
         )}
       >
-        <h1 className="min-w-0 text-xl font-semibold text-zinc-100 truncate">Dashboards</h1>
+        <h1 className="flex min-h-10 items-center text-xl font-semibold text-zinc-100">
+          Dashboards
+        </h1>
         <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"

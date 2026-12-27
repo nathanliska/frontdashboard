@@ -20,11 +20,11 @@ describe('NotFoundPage', () => {
     useAuthStore.setState({ status: 'unauthenticated', user: null })
   })
 
-  it('names the path that did not match', () => {
+  it('keeps the unmatched path out of the page', () => {
     renderAt('/reset-passwrd')
 
     expect(screen.getByRole('heading', { name: /page not found/i })).toBeInTheDocument()
-    expect(screen.getByText('/reset-passwrd')).toBeInTheDocument()
+    expect(screen.queryByText(/reset-passwrd/)).toBeNull()
   })
 
   it('sends a signed-out visitor to sign in', () => {

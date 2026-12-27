@@ -188,10 +188,8 @@ export function AddItemForm({
           onKeyDown={handleKeyDown}
           placeholder="Add item…"
           className={cn(
-            'flex-1 bg-transparent text-base focus:outline-none',
-            compact
-              ? 'sm:text-xs text-zinc-400 placeholder-zinc-700 min-w-0'
-              : 'sm:text-sm text-zinc-300 placeholder-zinc-600',
+            'flex-1 bg-transparent text-base text-zinc-300 placeholder-zinc-400 focus:outline-none',
+            compact ? 'sm:text-xs min-w-0' : 'sm:text-sm',
           )}
         />
         {/* Persistent in a widget: the icon is the only add affordance there, and one that appears

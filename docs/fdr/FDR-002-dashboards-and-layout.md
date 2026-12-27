@@ -1,7 +1,7 @@
 # FDR-002: Dashboards & Layout Editor
 
 **Status:** Active
-**Last reviewed:** 2026-11-06
+**Last reviewed:** 2026-12-22
 
 ## Overview
 
@@ -22,7 +22,8 @@ sharing is [FDR-004](FDR-004-sharing-and-access.md).
 - **Permanent deletion cascades.** Purging a trashed dashboard removes its lists, items, events,
   widgets, and shares.
 - **Editor.** Drag/resize widgets on a react-grid-layout grid; changes save automatically. A
-  conflicting save re-reads and replays once; a second conflict offers a reload.
+  conflicting save re-reads and replays once; a second conflict offers a reload. On an empty
+  board, editors can open the widget picker directly from the empty state. Viewers see who can add widgets.
 - **A narrow board is read-only stacking.** Below the width where a default widget stops being
   readable, the grid renders as a computed single-column stack; it never writes a layout back.
   Each stacked widget is capped under one phone screen and scrolls inside itself (ADR-009).

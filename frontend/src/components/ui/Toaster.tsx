@@ -24,7 +24,7 @@ export function Toaster() {
   return (
     <div
       role="status"
-      className="fixed bottom-4 right-4 z-100 flex flex-col gap-2 pointer-events-none"
+      className="fixed bottom-4 right-4 z-100 flex max-w-[calc(100vw-2rem)] flex-col gap-2 pointer-events-none"
     >
       {toasts.map((t) => {
         const Icon = ICONS[t.type]
@@ -37,7 +37,7 @@ export function Toaster() {
             )}
           >
             <Icon size={15} className="shrink-0 mt-0.5" />
-            <span className="flex-1">{t.message}</span>
+            <span className="min-w-0 flex-1 wrap-anywhere">{t.message}</span>
             {t.action ? (
               <button
                 type="button"

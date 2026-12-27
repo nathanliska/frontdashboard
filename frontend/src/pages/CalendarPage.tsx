@@ -15,6 +15,7 @@ import { DashboardSelect } from '../components/ui/DashboardSelect'
 import { useContainerSize } from '../hooks/useContainerSize'
 import { useInitialDashboardSelection } from '../hooks/useInitialDashboardSelection'
 import { useLocalToday } from '../hooks/useLocalDay'
+import { usePageTitle } from '../hooks/usePageTitle'
 import {
   createCalendarEvent,
   deleteCalendarEvent,
@@ -63,6 +64,7 @@ type CalendarEditorSession = {
 const EMPTY_OCCURRENCES: CalendarOccurrence[] = []
 
 export function CalendarPage() {
+  usePageTitle('Calendar · FrontDashboard')
   const [searchParams, setSearchParams] = useSearchParams()
   const dashboards = useDashboardStore((s) => s.summaries)
   const dashboardsLoading = useDashboardStore((s) => s.summariesLoading)
@@ -338,7 +340,6 @@ export function CalendarPage() {
                           // the day it just picked — so the selection would only show once it left.
                           !isSelected && 'group-hover:border-zinc-700 group-hover:bg-zinc-900/80',
                           'group-focus-visible:border-zinc-400 group-focus-visible:ring-1 group-focus-visible:ring-zinc-400/40',
-                          !inMonth && 'opacity-45',
                           dayCellTone({ isToday, isSelected }),
                         )}
                       >
@@ -349,6 +350,7 @@ export function CalendarPage() {
                               isToday={isToday}
                               isSelected={isSelected}
                               dimmed={!inMonth}
+                              page
                             />
                           }
                           occurrences={dayOccurrences}
@@ -385,7 +387,7 @@ export function CalendarPage() {
                   {showTrash
                     ? 'Deleted events, restorable for 30 days'
                     : selectedOccurrences.length === 0
-                      ? 'No scheduled events'
+                      ? null
                       : `${selectedOccurrences.length} event${selectedOccurrences.length === 1 ? '' : 's'}`}
                 </p>
               </div>
@@ -411,7 +413,7 @@ export function CalendarPage() {
                     openCreateEditor()
                   }}
                   disabled={dashboardsLoading || !effectiveActiveDashboardId}
-                  className="shrink-0 flex items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-zinc-100 disabled:cursor-not-allowed disabled:text-zinc-600"
+                  className="shrink-0 flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-xs font-medium text-zinc-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Plus size={14} />
                   {editorSession?.mode === 'create' ? 'Close' : 'Add event'}

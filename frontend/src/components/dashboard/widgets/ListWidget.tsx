@@ -196,7 +196,7 @@ export function ListWidget({
               type="button"
               onClick={() => setPileOpen(!pileOpen)}
               aria-expanded={pileOpen}
-              className="w-full flex items-center gap-1 px-0.5 py-0.5 text-[10px] text-zinc-600 hover:text-zinc-400 transition-colors"
+              className="w-full flex items-center gap-1 px-0.5 py-0.5 text-[10px] text-zinc-600 hover:text-zinc-200 transition-colors"
             >
               {pileOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
               Checked ({pile.length})
@@ -205,7 +205,7 @@ export function ListWidget({
           </section>
         )}
 
-        {total === 0 && <p className="text-xs text-zinc-700 px-0.5 py-1">No items yet.</p>}
+        {total === 0 && <p className="text-xs text-zinc-600 px-0.5 py-1">No items yet.</p>}
       </div>
 
       {/* Kept at every width: it is the tile's only way in, so it truncates like the rows above

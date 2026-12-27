@@ -1,6 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { MoreVertical } from 'lucide-react'
-import type { ComponentType } from 'react'
+import type { ComponentType, Ref } from 'react'
 import { cn } from '../../utils/shared/cn'
 
 export interface OverflowMenuItem {
@@ -18,11 +18,20 @@ export interface OverflowMenuItem {
  * target; Radix supplies aria-expanded/haspopup, arrow-key navigation, Escape, and focus return.
  * Click/keydown are stopped so a menu inside a clickable card doesn't also activate the card.
  */
-export function OverflowMenu({ label, items }: { label: string; items: OverflowMenuItem[] }) {
+export function OverflowMenu({
+  label,
+  items,
+  triggerRef,
+}: {
+  label: string
+  items: OverflowMenuItem[]
+  triggerRef?: Ref<HTMLButtonElement>
+}) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
         <button
+          ref={triggerRef}
           type="button"
           aria-label={label}
           onClick={(event) => event.stopPropagation()}

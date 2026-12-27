@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeListItem } from '../../test/fixtures'
 import { ListItemRow } from './ListItemRow'
 
@@ -19,6 +19,62 @@ function renderRow(item = makeListItem({ text: 'Buy milk' }), overrides = {}) {
   )
   return handlers
 }
+
+it('keeps focus in the editor when the actions menu closes', async () => {
+  const handlers = renderRow()
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Buy milk' }), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit item' }))
+  expect(screen.getByLabelText('Item text')).toHaveFocus()
+  expect(handlers.onRename).not.toHaveBeenCalled()
+})
+
+it('moves focus to Cancel when confirming a delete, and back to the menu after', async () => {
+  renderRow()
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Buy milk' }), { key: 'Enter' })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete item' }))
+  // The menu hands focus back on a timer, so check once that has run.
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  const cancel = screen.getByRole('button', { name: 'Cancel delete item' })
+  expect(cancel).toHaveFocus()
+  fireEvent.click(cancel)
+  expect(screen.getByRole('button', { name: 'Actions for Buy milk' })).toHaveFocus()
+})
+
+describe('ListItemRow long text', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    { lines: 'exactly four lines', scrollHeight: 80, offered: 0 },
+    { lines: 'a fifth line', scrollHeight: 100, offered: 1 },
+  ])('offers Show more $offered times for $lines', ({ scrollHeight, offered }) => {
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(80)
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(scrollHeight)
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        callback: () => void
+        constructor(callback: () => void) {
+          this.callback = callback
+        }
+        observe() {
+          this.callback()
+        }
+        disconnect() {}
+      },
+    )
+    const handlers = renderRow()
+    expect(screen.queryAllByRole('button', { name: 'Show more' })).toHaveLength(offered)
+    if (!offered) return
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeVisible()
+    // Reading an item is not ticking it off.
+    expect(handlers.onToggleChecked).not.toHaveBeenCalled()
+  })
+})
 
 describe('ListItemRow due dates', () => {
   it('offers a way to set a due date when the item has none', () => {
