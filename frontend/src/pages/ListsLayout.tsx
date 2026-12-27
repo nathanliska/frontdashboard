@@ -148,7 +148,11 @@ export function ListsLayout() {
   // view on a known dashboard with 2+ rows. A filtered or Trash view would diverge from the
   // server's set, so there is no handle at all rather than a drag that 409s.
   const canReorderLists =
-    typeFilter === 'all' && !showTrash && effectiveDashboardId != null && filteredLists.length >= 2
+    activeDashboard?.can_edit === true &&
+    typeFilter === 'all' &&
+    !showTrash &&
+    effectiveDashboardId != null &&
+    filteredLists.length >= 2
 
   function listUrl(id: string) {
     return `${ROUTES.listDetail(id)}${effectiveDashboardId ? `?dashboard_id=${effectiveDashboardId}` : ''}`
@@ -353,8 +357,12 @@ export function ListsLayout() {
                         ? 'purging'
                         : null
                   }
-                  onRestore={() => void handleRestoreList(trashed)}
-                  onPurge={() => void handlePurgeList(trashed)}
+                  onRestore={
+                    activeDashboard?.can_edit ? () => void handleRestoreList(trashed) : undefined
+                  }
+                  onPurge={
+                    activeDashboard?.can_edit ? () => void handlePurgeList(trashed) : undefined
+                  }
                 />
               ))
             )

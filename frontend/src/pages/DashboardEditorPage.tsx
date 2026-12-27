@@ -92,6 +92,11 @@ export function DashboardEditorPage() {
             <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-400">
               Shared
             </span>
+            {!canEdit && (
+              <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-400">
+                View only
+              </span>
+            )}
             <span className="text-zinc-500 sm:hidden">Same for everyone</span>
             <span className="hidden sm:inline text-zinc-500">
               Everyone with access sees the same widgets, content, and layout.

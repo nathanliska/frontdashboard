@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
+import { useDashboardStore } from '../../../stores/dashboard'
 import { stubResizeObserver } from '../../../test/resizeObserver'
 import { CalendarWidget } from './CalendarWidget'
 
@@ -9,8 +10,11 @@ vi.mock('../../../resources/calendarData', () => ({
   useCalendarOccurrences: () => ({ data: [], loading: false, error: null, refetch: vi.fn() }),
 }))
 
+const realUpdateWidget = useDashboardStore.getState().updateWidget
+
 afterEach(() => {
   vi.unstubAllGlobals()
+  useDashboardStore.setState({ updateWidget: realUpdateWidget })
 })
 
 it.each([
@@ -22,7 +26,7 @@ it.each([
   stubResizeObserver({ width, height })
   render(
     <MemoryRouter>
-      <CalendarWidget widgetId="widget" dashboardId="board" config={{ view: 'month' }} />
+      <CalendarWidget canEdit widgetId="widget" dashboardId="board" config={{ view: 'month' }} />
     </MemoryRouter>,
   )
   const day = screen.getAllByRole('link', { name: /Open day/ })[0]
@@ -37,7 +41,7 @@ it.each([
   stubResizeObserver({ width, height: 600 })
   render(
     <MemoryRouter>
-      <CalendarWidget widgetId="widget" dashboardId="board" config={{ view: 'week' }} />
+      <CalendarWidget canEdit widgetId="widget" dashboardId="board" config={{ view: 'week' }} />
     </MemoryRouter>,
   )
   const grid = screen.getAllByRole('link', { name: /Open day/ })[0].parentElement
@@ -48,7 +52,7 @@ it.each([
 it('hides the week until measured, so a wide widget never paints a frame of the stacked list', () => {
   const week = (
     <MemoryRouter>
-      <CalendarWidget widgetId="widget" dashboardId="board" config={{ view: 'week' }} />
+      <CalendarWidget canEdit widgetId="widget" dashboardId="board" config={{ view: 'week' }} />
     </MemoryRouter>
   )
   const hidden = () => screen.getAllByRole('link', { name: /Open day/ })[0].closest('.invisible')
@@ -60,4 +64,24 @@ it('hides the week until measured, so a wide widget never paints a frame of the 
   stubResizeObserver({ width: 900, height: 600 })
   render(week)
   expect(hidden()).toBeNull()
+})
+
+it('switches the view for a viewer on their screen only, saving nothing', () => {
+  const updateWidget = vi.fn()
+  useDashboardStore.setState({ updateWidget })
+  render(
+    <MemoryRouter>
+      <CalendarWidget
+        canEdit={false}
+        widgetId="widget"
+        dashboardId="board"
+        config={{ view: 'month' }}
+      />
+    </MemoryRouter>,
+  )
+  // Each view renders its own tabs, so the pressed one is looked up again after the switch.
+  const week = () => screen.getByRole('button', { name: /^(Week|W)$/ })
+  fireEvent.click(week())
+  expect(week()).toHaveAttribute('aria-pressed', 'true')
+  expect(updateWidget).not.toHaveBeenCalled()
 })

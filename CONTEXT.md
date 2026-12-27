@@ -78,7 +78,8 @@ _Last updated: 2026-12-22_
 - Dashboards are shared by **single-use invite link** carrying viewer/editor; owner = creator.
   There is no user search and no direct grant — every grant is a redeemed invite. Codes are stored
   hashed, expire, are shown once and can be revoked while unused; accepting is a separate POST.
-- Lists and calendar events inherit access from the dashboard they belong to.
+- Lists and calendar events inherit access from the dashboard they belong to. Viewers get a
+  read-only lists UI; the calendar still offers them edits the server refuses.
 - A member can **leave** a shared dashboard. The owner cannot; their exits are deleting it or
   **handing it to a member**, after which they stay on as an editor.
 

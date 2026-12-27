@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { CalendarOccurrence } from '../../../api/calendar'
 import type { CalendarWidgetConfig } from '../../../api/dashboards'
 import { useContainerSize } from '../../../hooks/useContainerSize'
@@ -30,10 +30,13 @@ export function CalendarWidget({
   widgetId,
   dashboardId,
   config,
+  canEdit,
 }: {
   widgetId: string
   dashboardId: string
   config: CalendarWidgetConfig
+  /** False keeps a view change on this screen: the saved view is shared, so editors set it. */
+  canEdit: boolean
 }) {
   // Measured rather than queried in CSS: these pick label sets and the month's `tight` gap, which
   // the layout arithmetic has to know. Zero until measured, so the week waits rather than paint a
@@ -45,7 +48,8 @@ export function CalendarWidget({
 
   // `view` is a plain string in the contract, not a Literal union: it is read back from
   // persisted config, so an unrecognized stored value must degrade to 'month', not 500/throw.
-  const requestedView = config.view
+  const [localView, setLocalView] = useState<CalendarWidgetView | null>(null)
+  const requestedView = canEdit ? config.view : (localView ?? config.view)
   const view: CalendarWidgetView =
     requestedView === 'day' || requestedView === 'week' ? requestedView : 'month'
   const today = useLocalToday()
@@ -71,12 +75,16 @@ export function CalendarWidget({
   const handleViewChange = useCallback(
     async (nextView: CalendarWidgetView) => {
       if (nextView === view) return
+      if (!canEdit) {
+        setLocalView(nextView)
+        return
+      }
       await updateWidget(widgetId, {
         ...config,
         view: nextView,
       })
     },
-    [config, updateWidget, view, widgetId],
+    [canEdit, config, updateWidget, view, widgetId],
   )
 
   if (error) {

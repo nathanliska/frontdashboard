@@ -12,7 +12,7 @@ import {
   usePileEnabled,
   usePileExpanded,
 } from '../components/lists/checkedPile'
-import { EditableListName } from '../components/lists/EditableListName'
+import { EditableListName, ListName } from '../components/lists/EditableListName'
 import { ListItemRow } from '../components/lists/ListItemRow'
 import { SortableList, useSortableRow } from '../components/lists/SortableList'
 import { TypeBadge } from '../components/lists/TypeBadge'
@@ -186,6 +186,10 @@ export function ListDetailPage() {
 
   const active = pileEnabled ? partitionedActive : detail.items
   const sortingEnabled = active.length >= 2
+  // Read-only until the dashboard's role is known: a control shown and then withdrawn invites a
+  // write the server refuses. The label waits for a known "no", not for an unknown.
+  const canEdit = activeDashboard?.can_edit === true
+  const viewOnly = activeDashboard?.can_edit === false
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-zinc-900 border border-zinc-800 rounded-lg overflow-hidden">
@@ -199,13 +203,22 @@ export function ListDetailPage() {
           <ArrowLeft size={16} />
           <span className="text-xs">Lists</span>
         </button>
-        <EditableListName
-          key={detail.id}
-          name={detail.name}
-          activeDashboardName={activeDashboard?.name}
-          onRename={submitListNameEdit}
-        />
+        {canEdit ? (
+          <EditableListName
+            key={detail.id}
+            name={detail.name}
+            activeDashboardName={activeDashboard?.name}
+            onRename={submitListNameEdit}
+          />
+        ) : (
+          <ListName name={detail.name} />
+        )}
         <TypeBadge type={detail.list_type} />
+        {viewOnly && (
+          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-zinc-400 bg-zinc-800">
+            View only
+          </span>
+        )}
         <button
           type="button"
           onClick={togglePile}
@@ -232,6 +245,12 @@ export function ListDetailPage() {
           <>
             {active.length === 0 ? (
               <p className="text-sm text-zinc-600 px-4 py-6">All checked.</p>
+            ) : !canEdit ? (
+              <ul data-list-zone="active">
+                {active.map((item) => (
+                  <ListItemRow key={item.id} item={item} readOnly {...itemHandlers} />
+                ))}
+              </ul>
             ) : (
               <ul data-list-zone="active">
                 <SortableList items={active} onReorder={handleReorder} disabled={!sortingEnabled}>
@@ -260,7 +279,12 @@ export function ListDetailPage() {
                 {pileExpanded && (
                   <ul>
                     {pile.map((item) => (
-                      <ListItemRow key={item.id} item={item} {...itemHandlers} />
+                      <ListItemRow
+                        key={item.id}
+                        item={item}
+                        readOnly={!canEdit}
+                        {...itemHandlers}
+                      />
                     ))}
                   </ul>
                 )}
@@ -270,12 +294,14 @@ export function ListDetailPage() {
         )}
       </div>
 
-      <AddItemForm
-        key={detail.id}
-        onAdd={handleAddItem}
-        checkedItems={pile}
-        onRestore={handleRestoreItem}
-      />
+      {canEdit && (
+        <AddItemForm
+          key={detail.id}
+          onAdd={handleAddItem}
+          checkedItems={pile}
+          onRestore={handleRestoreItem}
+        />
+      )}
     </div>
   )
 }

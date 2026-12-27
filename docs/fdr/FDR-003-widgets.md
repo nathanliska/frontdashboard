@@ -1,7 +1,7 @@
 # FDR-003: Widgets
 
 **Status:** Active
-**Last reviewed:** 2026-11-24
+**Last reviewed:** 2026-12-27
 
 ## Overview
 
@@ -109,7 +109,9 @@ costs one GET per tab rather than one per event.
 ## Access
 
 Widgets inherit the access of the dashboard that contains them and the resource they bind. Editors
-can add/remove widgets; viewers see them read-only. See [FDR-004](FDR-004-sharing-and-access.md).
+can add/remove widgets; viewers see them read-only. A viewer's list tile has no add box or
+toggles and never rewrites its own config; a calendar tile's view tabs switch on their screen
+only, since the saved view is everyone's. See [FDR-004](FDR-004-sharing-and-access.md).
 
 ## Related
 

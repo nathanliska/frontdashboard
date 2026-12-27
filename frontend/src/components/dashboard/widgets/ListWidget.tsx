@@ -17,11 +17,14 @@ export function ListWidget({
   dashboardId,
   widgetId,
   config,
+  canEdit,
 }: {
   listId: string
   dashboardId?: string
   widgetId: string
   config: ListWidgetConfig
+  /** False shows the list without a way to change it, and the tile never saves its own config. */
+  canEdit: boolean
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const updateWidget = useDashboardStore((s) => s.updateWidget)
@@ -38,7 +41,7 @@ export function ListWidget({
   )
 
   useEffect(() => {
-    if (!detail) return
+    if (!detail || !canEdit) return
 
     if (config.list_name === detail.name && config.list_type === detail.list_type) return
 
@@ -47,7 +50,7 @@ export function ListWidget({
       list_name: detail.name,
       list_type: detail.list_type,
     })
-  }, [config, detail, updateWidget, widgetId])
+  }, [canEdit, config, detail, updateWidget, widgetId])
 
   async function handleToggle(item: ListItem) {
     if (!detail) return
@@ -107,10 +110,11 @@ export function ListWidget({
     <button
       key={item.id}
       type="button"
+      disabled={!canEdit}
       data-checked={item.checked}
       data-item-id={item.id}
       onClick={() => void handleToggle(item)}
-      className="flex items-start gap-2 w-full text-left px-0.5 py-0.5 rounded hover:bg-zinc-800/50 transition-colors group/item"
+      className="flex items-start gap-2 w-full text-left px-0.5 py-0.5 rounded enabled:hover:bg-zinc-800/50 transition-colors group/item"
     >
       <span
         className={cn(
@@ -146,7 +150,6 @@ export function ListWidget({
       )}
     </button>
   )
-
   return (
     <div className="flex flex-col gap-2 flex-1 min-h-0">
       {/* Progress bar */}
@@ -210,13 +213,15 @@ export function ListWidget({
 
       {/* Kept at every width: it is the tile's only way in, so it truncates like the rows above
           it rather than going away, which leaves no visible way to add at all. */}
-      <AddItemForm
-        key={detail.id}
-        compact
-        onAdd={handleAdd}
-        checkedItems={pile}
-        onRestore={handleRestore}
-      />
+      {canEdit && (
+        <AddItemForm
+          key={detail.id}
+          compact
+          onAdd={handleAdd}
+          checkedItems={pile}
+          onRestore={handleRestore}
+        />
+      )}
     </div>
   )
 }

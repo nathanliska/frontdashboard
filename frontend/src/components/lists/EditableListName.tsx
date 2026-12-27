@@ -117,9 +117,7 @@ export function EditableListName({
 
   return (
     <>
-      <span className="min-w-0 flex-1 text-sm sm:text-base font-medium text-zinc-100 line-clamp-2 wrap-anywhere">
-        {name}
-      </span>
+      <ListName name={name} />
       <button
         type="button"
         onClick={startEditing}
@@ -129,5 +127,14 @@ export function EditableListName({
         <Pencil size={14} />
       </button>
     </>
+  )
+}
+
+/** The list's name as plain text, for anyone who can't rename it and for the editor at rest. */
+export function ListName({ name }: { name: string }) {
+  return (
+    <span className="min-w-0 flex-1 text-sm sm:text-base font-medium text-zinc-100 line-clamp-2 wrap-anywhere">
+      {name}
+    </span>
   )
 }
