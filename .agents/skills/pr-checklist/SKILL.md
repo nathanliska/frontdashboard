@@ -64,7 +64,7 @@ fail **silently**, mapped from what a diff changed to what happens when the rule
 
 | The diff touches | Run |
 |---|---|
-| `frontend/`, `Caddyfile.prod`, either `Dockerfile.prod`, or anything a user sees | `live-verify` |
+| Anything a user sees, or how the app is built and served: `Caddyfile.prod`, either `Dockerfile.prod`, `vite.config.ts`, `index.html` | `live-verify` |
 | A feature's behavior, a cross-cutting decision, or a term | `fdr`, `adr`, `glossary` |
 | Several feature commits since CONTEXT.md last changed | `doc-checkup` |
 
@@ -113,8 +113,8 @@ drag-dropped into the description so GitHub stores them as attachments — never
 repo. Use the `live-verify` skill to run the real production images and capture them.
 
 `live-verify` is also the only check that catches a blank page, a stray refetch after a write, or a
-serving fault, so run it for anything touching the frontend, `Caddyfile.prod` or either
-`Dockerfile.prod`.
+serving fault, so run it for anything touching how the app is built and served as well. A frontend
+change that is neither visible nor serving rests on its tests and CI.
 
 ## PR body
 

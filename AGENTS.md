@@ -42,6 +42,11 @@ bites belongs here, in the relevant ADR/FDR, or in a comment at the code it gove
 ## Prime Directives
 
 - Prefer simple, clear changes over clever abstractions.
+- Build the common path. Code a rare case only if its failure loses or corrupts data; one that
+  fails safe is written down as a tradeoff in the FDR instead.
+- Before coding anything beyond a one-file fix, list the cases it handles and the ones it leaves
+  alone, and get the user's OK. A case found while building goes on one list or the other by the
+  user's call, never silently into the code.
 - Python docstrings are [PEP 257](https://peps.python.org/pep-0257/), enforced by Ruff's
   `D2`/`D4` rules; exported TypeScript uses [TSDoc](https://tsdoc.org/)-style `/** */` blocks.
   Write one when a symbol is public API, of nontrivial size, or non-obvious — not to restate a
@@ -116,8 +121,10 @@ make audit       # dependency CVE audit (osv-scanner, both lockfiles)
 ```
 
 - `/live-verify` runs the real production images in a browser — the only check that sees a blank
-  page, a stray refetch, or a serving/caching fault. After a deploy, verify the live site from
-  outside with [docs/runbooks/deploy.md](docs/runbooks/deploy.md), read-only.
+  page, a stray refetch, or a serving/caching fault. Run it for a change a user can see or one to
+  how the app is built and served; any other frontend change rests on its tests and CI. After a
+  deploy, verify the live site from outside with [docs/runbooks/deploy.md](docs/runbooks/deploy.md),
+  read-only.
 - Backend integration tests need PostgreSQL: either a Docker socket (Testcontainers) or
   `TEST_DATABASE_URL` pointing at a dedicated test database. `make test-unit` needs neither.
 - The CI audit fails only on an advisory the change itself introduces; one published against what
@@ -260,6 +267,8 @@ nothing (`empty_parameter_set_mark = "fail_at_collect"`), router sources are enu
 
 - Pick the lowest test layer that exercises the change, but do not stop below the layer where the
   bug could occur.
+- While iterating, run the test files you touched. Run the full `make test` once before pushing;
+  CI runs it again on every push.
 - If a change alters *how* a result is produced rather than *what* it is, asserting on the result
   proves nothing. Assert on the mechanism — `getState` rather than the DOM, a call counter rather
   than the response body.
