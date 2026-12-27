@@ -1,7 +1,7 @@
 # FDR-006: Calendar & Events
 
 **Status:** Active
-**Last reviewed:** 2026-12-21
+**Last reviewed:** 2026-12-27
 
 ## Overview
 
@@ -225,6 +225,11 @@ editing and deleting are never gated.
 
 Events inherit access from the dashboard they belong to (owner / editor / viewer). Their own
 `/shares` endpoints are 409 stubs. See [FDR-004](FDR-004-sharing-and-access.md).
+
+A viewer sees the calendar with no **Add event**, no edit or delete on an event, and the trash
+without its actions; the panel says **View only**. Until the dashboard's role is known the page
+offers no edits. An editor already open when access is withdrawn stays open; the server refuses
+its save.
 
 ## Open Questions
 

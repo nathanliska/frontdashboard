@@ -16,7 +16,14 @@ import { shortName } from '../../utils/shared/shortName'
  * Takes no change callback: restoring invalidates the occurrence cache from `calendarData`, which
  * is also the path the toast undo takes and the only one that reaches both.
  */
-export function CalendarTrashPanel({ dashboardId }: { dashboardId: string | null }) {
+export function CalendarTrashPanel({
+  dashboardId,
+  canEdit,
+}: {
+  dashboardId: string | null
+  /** False lists the trash without Restore or Delete permanently, which the server refuses. */
+  canEdit: boolean
+}) {
   const [entries, setEntries] = useState<TrashedEvent[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -138,28 +145,30 @@ export function CalendarTrashPanel({ dashboardId }: { dashboardId: string | null
                 {new Date(entry.purge_at).toLocaleDateString()}
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                onClick={() => void handleRestore(entry)}
-                disabled={busyId === entry.id}
-                aria-label={`Restore ${entry.title}`}
-                title="Restore"
-                className="rounded-lg p-2 text-zinc-500 transition-colors hover:text-zinc-200 disabled:cursor-not-allowed disabled:text-zinc-700"
-              >
-                <RotateCcw size={14} />
-              </button>
-              <button
-                type="button"
-                onClick={() => void handlePurge(entry)}
-                disabled={busyId === entry.id}
-                aria-label={`Permanently delete ${entry.title}`}
-                title="Delete permanently"
-                className="rounded-lg p-2 text-zinc-500 transition-colors hover:text-red-400 disabled:cursor-not-allowed disabled:text-zinc-700"
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
+            {canEdit && (
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void handleRestore(entry)}
+                  disabled={busyId === entry.id}
+                  aria-label={`Restore ${entry.title}`}
+                  title="Restore"
+                  className="rounded-lg p-2 text-zinc-500 transition-colors hover:text-zinc-200 disabled:cursor-not-allowed disabled:text-zinc-700"
+                >
+                  <RotateCcw size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handlePurge(entry)}
+                  disabled={busyId === entry.id}
+                  aria-label={`Permanently delete ${entry.title}`}
+                  title="Delete permanently"
+                  className="rounded-lg p-2 text-zinc-500 transition-colors hover:text-red-400 disabled:cursor-not-allowed disabled:text-zinc-700"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            )}
           </li>
         ))}
       </ul>

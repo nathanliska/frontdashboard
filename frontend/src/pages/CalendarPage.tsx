@@ -52,6 +52,7 @@ import { cn } from '../utils/shared/cn'
 type DashboardContext = {
   id: string
   name: string
+  canEdit: boolean
 }
 type CalendarEditorSession = {
   key: number
@@ -115,8 +116,10 @@ export function CalendarPage() {
   const today = useLocalToday()
   const activeDashboard = useMemo<DashboardContext | null>(() => {
     const summary = dashboards.find((d) => d.id === effectiveActiveDashboardId)
-    return summary ? { id: summary.id, name: summary.name } : null
+    return summary ? { id: summary.id, name: summary.name, canEdit: summary.can_edit } : null
   }, [dashboards, effectiveActiveDashboardId])
+  // Read-only until the role is known, so a control is never offered and then withdrawn.
+  const canEdit = activeDashboard?.canEdit === true
 
   const setDashboardParam = useCallback(
     (dashboardId: string | null) => {
@@ -402,46 +405,58 @@ export function CalendarPage() {
                   <Trash2 size={14} />
                   {showTrash ? 'Back' : 'Trash'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (editorSession?.mode === 'create') {
-                      closeEditor()
-                      return
-                    }
-                    setShowTrash(false)
-                    openCreateEditor()
-                  }}
-                  disabled={dashboardsLoading || !effectiveActiveDashboardId}
-                  className="shrink-0 flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-xs font-medium text-zinc-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Plus size={14} />
-                  {editorSession?.mode === 'create' ? 'Close' : 'Add event'}
-                </button>
+                {activeDashboard && !canEdit && (
+                  <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-400">
+                    View only
+                  </span>
+                )}
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (editorSession?.mode === 'create') {
+                        closeEditor()
+                        return
+                      }
+                      setShowTrash(false)
+                      openCreateEditor()
+                    }}
+                    disabled={dashboardsLoading || !effectiveActiveDashboardId}
+                    className="shrink-0 flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-xs font-medium text-zinc-950 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Plus size={14} />
+                    {editorSession?.mode === 'create' ? 'Close' : 'Add event'}
+                  </button>
+                )}
               </div>
             </div>
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4">
             {showTrash ? (
-              <CalendarTrashPanel dashboardId={effectiveActiveDashboardId} />
+              <CalendarTrashPanel dashboardId={effectiveActiveDashboardId} canEdit={canEdit} />
             ) : selectedOccurrences.length > 0 ? (
               <div className="space-y-3">
                 {selectedOccurrences.map((occurrence) => (
                   <OccurrenceCard
                     key={`${occurrence.event_id}:${occurrence.original_start}`}
                     occurrence={occurrence}
-                    onEdit={() => {
-                      void openEditEditor(occurrence.event_id)
-                    }}
-                    onDelete={async () => {
-                      const label = occurrence.recurring
-                        ? 'Delete this entire series?'
-                        : 'Delete this event?'
-                      if (await confirm(label)) {
-                        void deleteCalendarEvent(occurrence.event_id, effectiveActiveDashboardId)
-                      }
-                    }}
+                    onEdit={canEdit ? () => void openEditEditor(occurrence.event_id) : undefined}
+                    onDelete={
+                      canEdit
+                        ? async () => {
+                            const label = occurrence.recurring
+                              ? 'Delete this entire series?'
+                              : 'Delete this event?'
+                            if (await confirm(label)) {
+                              void deleteCalendarEvent(
+                                occurrence.event_id,
+                                effectiveActiveDashboardId,
+                              )
+                            }
+                          }
+                        : undefined
+                    }
                   />
                 ))}
               </div>

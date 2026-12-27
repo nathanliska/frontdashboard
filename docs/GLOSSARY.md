@@ -63,7 +63,7 @@ in the abstract) are not defined here.
 
 **Editor** *(role)* — A shared user who can edit the resource and its children.
 
-**Viewer** — A shared user with read-only access. The client shows viewers no list, layout or widget write controls and sends none of those writes for them, a widget's own config saves included.
+**Viewer** — A shared user with read-only access. The client shows viewers no write controls and sends no writes for them, a widget's own config saves included.
 
 **ResourceShare** — The row granting a user access to a resource (`resource_type`, `resource_id`, `principal_type`, `principal_id`, `role`, `granted_by`). The unit of sharing after groups were removed. See [ADR-001](adr/ADR-001-per-resource-sharing.md).
 

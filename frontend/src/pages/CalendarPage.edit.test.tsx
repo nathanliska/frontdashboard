@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { useDashboardStore } from '../stores/dashboard'
 import { CalendarPage } from './CalendarPage'
 
@@ -21,6 +21,25 @@ const { event, update } = vi.hoisted(() => ({
     participants: [],
   },
   update: vi.fn(),
+}))
+
+vi.mock('../api/calendar', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api/calendar')>()),
+  apiGetEventTrash: () =>
+    Promise.resolve({
+      items: [
+        {
+          id: 'gone',
+          dashboard_id: 'home',
+          title: 'Old event',
+          starts_at: event.starts_at,
+          recurring: false,
+          deleted_at: event.starts_at,
+          purge_at: event.ends_at,
+        },
+      ],
+      next_cursor: null,
+    }),
 }))
 
 vi.mock('../resources/calendarData', async () => ({
@@ -45,17 +64,29 @@ vi.mock('../resources/calendarData', async () => ({
   }),
 }))
 
-it('renames an all-day event without sending its schedule', async () => {
+function showHome(canEdit: boolean) {
   useDashboardStore.setState({
-    summaries: [{ id: 'home', name: 'Home', can_edit: true }],
+    summaries: [{ id: 'home', name: 'Home', can_edit: canEdit }],
     summariesLoading: false,
     loadSummaries: () => Promise.resolve(),
   } as never)
+}
+
+function renderPage() {
   render(
     <MemoryRouter initialEntries={['/calendar?dashboard_id=home&date=2026-04-13']}>
       <CalendarPage />
     </MemoryRouter>,
   )
+}
+
+beforeEach(() => {
+  update.mockClear()
+})
+
+it('renames an all-day event without sending its schedule', async () => {
+  showHome(true)
+  renderPage()
 
   fireEvent.click(await screen.findByRole('button', { name: 'Edit event' }))
   fireEvent.change(await screen.findByRole('textbox', { name: 'Event title' }), {
@@ -70,4 +101,19 @@ it('renames an all-day event without sending its schedule', async () => {
     location: null,
     participants: [],
   })
+})
+
+it('shows a viewer the events with no way to add, edit or delete them', async () => {
+  showHome(false)
+  renderPage()
+
+  expect(await screen.findByRole('heading', { name: 'Field trip' })).toBeInTheDocument()
+  expect(screen.getByText('View only')).toBeInTheDocument()
+  for (const name of ['Add event', 'Edit event', 'Delete event']) {
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  }
+
+  fireEvent.click(screen.getByRole('button', { name: 'Trash' }))
+  expect(await screen.findByText('Old event')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^(Restore|Permanently delete) / })).toBeNull()
 })

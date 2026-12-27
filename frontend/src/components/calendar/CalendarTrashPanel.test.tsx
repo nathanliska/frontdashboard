@@ -57,13 +57,23 @@ describe('CalendarTrashPanel', () => {
   it("names an all-day event's own date, not the viewer's", async () => {
     // An instant days away from the date, so no test machine's timezone can make them agree.
     apiGetEventTrash.mockResolvedValue(page([makeEntry({ start_date: '2026-08-20' })]))
-    render(<CalendarTrashPanel dashboardId="dash-1" />)
+    render(<CalendarTrashPanel dashboardId="dash-1" canEdit />)
 
     expect(await screen.findByText(/August 20/)).toBeInTheDocument()
   })
 
+  it('lists the trash for a viewer without restore or delete', async () => {
+    render(<CalendarTrashPanel dashboardId="dash-1" canEdit={false} />)
+
+    expect(await screen.findByText('Bin day')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Restore Bin day' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Permanently delete Bin day' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('restores an event and drops it from the list', async () => {
-    render(<CalendarTrashPanel dashboardId="dash-1" />)
+    render(<CalendarTrashPanel dashboardId="dash-1" canEdit />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Restore Bin day' }))
 
@@ -74,7 +84,7 @@ describe('CalendarTrashPanel', () => {
   })
 
   it('asks before purging, and does nothing if the confirm is declined', async () => {
-    render(<CalendarTrashPanel dashboardId="dash-1" />)
+    render(<CalendarTrashPanel dashboardId="dash-1" canEdit />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Permanently delete Bin day' }))
     await waitFor(() => expect(useConfirmStore.getState().open).toBe(true))
@@ -86,7 +96,7 @@ describe('CalendarTrashPanel', () => {
   })
 
   it('purges once confirmed', async () => {
-    render(<CalendarTrashPanel dashboardId="dash-1" />)
+    render(<CalendarTrashPanel dashboardId="dash-1" canEdit />)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Permanently delete Bin day' }))
     await waitFor(() => expect(useConfirmStore.getState().open).toBe(true))
@@ -98,14 +108,14 @@ describe('CalendarTrashPanel', () => {
 
   it('says the window is 30 days when the trash is empty', async () => {
     apiGetEventTrash.mockResolvedValue(page([]))
-    render(<CalendarTrashPanel dashboardId="dash-1" />)
+    render(<CalendarTrashPanel dashboardId="dash-1" canEdit />)
 
     expect(await screen.findByText(/stay here for 30 days/i)).toBeVisible()
   })
 
   it('says the load failed rather than claiming the trash is empty', async () => {
     apiGetEventTrash.mockRejectedValue(new Error('Failed to load trashed events'))
-    render(<CalendarTrashPanel dashboardId="dash-1" />)
+    render(<CalendarTrashPanel dashboardId="dash-1" canEdit />)
 
     // The distinction the user acts on: an outage must not read as "your deleted events are gone".
     expect(await screen.findByText(/couldn't load the trash/i)).toBeVisible()
@@ -119,7 +129,7 @@ describe('CalendarTrashPanel', () => {
   const CURSOR = { deleted_at: '2026-08-14T09:00:00Z', id: 'a-199' }
 
   it('offers no way to load more when the server names no next cursor', async () => {
-    render(<CalendarTrashPanel dashboardId="dash-1" />)
+    render(<CalendarTrashPanel dashboardId="dash-1" canEdit />)
 
     expect(await screen.findByText('Bin day')).toBeVisible()
     expect(screen.queryByRole('button', { name: /load older/i })).not.toBeInTheDocument()
@@ -130,7 +140,7 @@ describe('CalendarTrashPanel', () => {
     // last one. Counting instead would offer a next page that comes back empty.
     const full = Array.from({ length: 200 }, (_, i) => makeEntry({ id: `a-${i}`, title: `a ${i}` }))
     apiGetEventTrash.mockResolvedValue(page(full, null))
-    render(<CalendarTrashPanel dashboardId="dash-1" />)
+    render(<CalendarTrashPanel dashboardId="dash-1" canEdit />)
 
     expect(await screen.findByText('a 0')).toBeVisible()
     expect(screen.queryByRole('button', { name: /load older/i })).not.toBeInTheDocument()
@@ -140,7 +150,7 @@ describe('CalendarTrashPanel', () => {
     apiGetEventTrash
       .mockResolvedValueOnce(page([makeEntry({ id: 'a-0', title: 'Newer' })], CURSOR))
       .mockResolvedValueOnce(page([makeEntry({ id: 'b-0', title: 'Older' })], null))
-    render(<CalendarTrashPanel dashboardId="dash-1" />)
+    render(<CalendarTrashPanel dashboardId="dash-1" canEdit />)
 
     fireEvent.click(await screen.findByRole('button', { name: /load older/i }))
 
@@ -156,7 +166,7 @@ describe('CalendarTrashPanel', () => {
     apiGetEventTrash
       .mockResolvedValueOnce(page([makeEntry({ id: 'a-0', title: 'Newer' })], CURSOR))
       .mockRejectedValueOnce(new Error('nope'))
-    render(<CalendarTrashPanel dashboardId="dash-1" />)
+    render(<CalendarTrashPanel dashboardId="dash-1" canEdit />)
 
     fireEvent.click(await screen.findByRole('button', { name: /load older/i }))
 
