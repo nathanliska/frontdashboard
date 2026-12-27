@@ -13,16 +13,14 @@ export function ListItemRow({
   onSetDueDate,
   onDelete,
   sortable,
-  indentForHandle = false,
 }: {
   item: ListItem
   onToggleChecked: (itemId: string, checked: boolean) => Promise<void>
   onRename: (itemId: string, text: string) => Promise<void>
   onSetDueDate: (itemId: string, dueDate: string | null) => Promise<void>
   onDelete: (itemId: string) => Promise<void>
+  /** Absent, the row keeps the handle's footprint anyway, so every row's controls line up. */
   sortable?: SortableRow
-  /** Reserve the drag handle's footprint so this row's text aligns with sortable siblings. */
-  indentForHandle?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(item.text)
@@ -88,24 +86,6 @@ export function ListItemRow({
         sortable?.isDragging && 'opacity-60',
       )}
     >
-      {sortable ? (
-        <button
-          type="button"
-          {...sortable.attributes}
-          {...sortable.listeners}
-          aria-label="Reorder item"
-          className="flex h-11 shrink-0 items-center px-1.5 text-zinc-600 hover:text-zinc-300 cursor-grab touch-none sm:h-8 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
-        >
-          <GripVertical size={14} />
-        </button>
-      ) : (
-        indentForHandle && (
-          // Same padded wrapper as the handle button, so the footprint matches to the pixel.
-          <span aria-hidden="true" className="shrink-0 p-1.5">
-            <span className="block w-3.5 h-3.5" />
-          </span>
-        )
-      )}
       <button
         type="button"
         onClick={() => void onToggleChecked(item.id, !item.checked)}
@@ -240,6 +220,23 @@ export function ListItemRow({
             ]}
           />
         )
+      )}
+      {sortable ? (
+        <button
+          ref={sortable.setActivatorNodeRef}
+          type="button"
+          {...sortable.attributes}
+          {...sortable.listeners}
+          aria-label="Reorder item"
+          className="flex h-11 shrink-0 items-center px-1.5 text-zinc-600 hover:text-zinc-300 cursor-grab touch-none sm:h-8 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
+        >
+          <GripVertical size={14} />
+        </button>
+      ) : (
+        // Same padded wrapper as the handle button, so the controls column lines up to the pixel.
+        <span aria-hidden="true" className="shrink-0 p-1.5">
+          <span className="block w-3.5 h-3.5" />
+        </span>
       )}
     </li>
   )

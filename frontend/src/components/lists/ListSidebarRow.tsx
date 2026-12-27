@@ -91,22 +91,6 @@ export function ListSidebarRow({
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        {sortable && (
-          <button
-            type="button"
-            {...sortable.attributes}
-            {...sortable.listeners}
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              sortable.listeners?.onKeyDown?.(event)
-              event.stopPropagation()
-            }}
-            aria-label="Reorder list"
-            className="shrink-0 p-1.5 -ml-1 text-zinc-600 hover:text-zinc-300 cursor-grab touch-none sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
-          >
-            <GripVertical size={13} />
-          </button>
-        )}
         {editing ? (
           <input
             ref={inputRef}
@@ -219,6 +203,30 @@ export function ListSidebarRow({
               </button>
             </>
           ) : null}
+          {sortable ? (
+            <button
+              ref={sortable.setActivatorNodeRef}
+              type="button"
+              {...sortable.attributes}
+              {...sortable.listeners}
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => {
+                sortable.listeners?.onKeyDown?.(event)
+                event.stopPropagation()
+              }}
+              aria-label="Reorder list"
+              className="shrink-0 p-1.5 text-zinc-600 hover:text-zinc-300 cursor-grab touch-none sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
+            >
+              <GripVertical size={13} />
+            </button>
+          ) : (
+            canEdit && (
+              // An editor's row keeps the handle's width, so its buttons line up with sortable rows.
+              <span aria-hidden="true" className="shrink-0 p-1.5">
+                <span className="block size-[13px]" />
+              </span>
+            )
+          )}
         </div>
       </div>
       {error && (
