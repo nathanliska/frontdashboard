@@ -38,18 +38,10 @@ type ItemHandlers = Pick<
 function SortableItemRow({
   item,
   sortingEnabled,
-  indentForHandle,
   ...handlers
-}: { item: ListItem; sortingEnabled: boolean; indentForHandle: boolean } & ItemHandlers) {
+}: { item: ListItem; sortingEnabled: boolean } & ItemHandlers) {
   const sortable = useSortableRow(item.id, !sortingEnabled)
-  return (
-    <ListItemRow
-      item={item}
-      sortable={sortingEnabled ? sortable : undefined}
-      indentForHandle={indentForHandle}
-      {...handlers}
-    />
-  )
+  return <ListItemRow item={item} sortable={sortingEnabled ? sortable : undefined} {...handlers} />
 }
 
 export function ListDetailPage() {
@@ -194,9 +186,6 @@ export function ListDetailPage() {
 
   const active = pileEnabled ? partitionedActive : detail.items
   const sortingEnabled = active.length >= 2
-  // Reserved from the list, not from how many happen to be unchecked: tie it to the active
-  // count and checking the second-to-last item shifts every remaining row left.
-  const reserveHandle = detail.items.length >= 2
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-zinc-900 border border-zinc-800 rounded-lg overflow-hidden">
@@ -251,7 +240,6 @@ export function ListDetailPage() {
                       key={item.id}
                       item={item}
                       sortingEnabled={sortingEnabled}
-                      indentForHandle={!sortingEnabled && reserveHandle}
                       {...itemHandlers}
                     />
                   )}
@@ -272,12 +260,7 @@ export function ListDetailPage() {
                 {pileExpanded && (
                   <ul>
                     {pile.map((item) => (
-                      <ListItemRow
-                        key={item.id}
-                        item={item}
-                        indentForHandle={reserveHandle}
-                        {...itemHandlers}
-                      />
+                      <ListItemRow key={item.id} item={item} {...itemHandlers} />
                     ))}
                   </ul>
                 )}

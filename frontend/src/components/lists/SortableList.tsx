@@ -21,6 +21,8 @@ import type { CSSProperties, ReactNode } from 'react'
 
 export type SortableRow = {
   setNodeRef: (node: HTMLElement | null) => void
+  /** Goes on the drag handle, so a keyboard drop returns focus to it, not the row's first button. */
+  setActivatorNodeRef: (node: HTMLElement | null) => void
   style: CSSProperties
   attributes: Partial<DraggableAttributes>
   listeners: DraggableSyntheticListeners
@@ -45,12 +47,18 @@ export function reorderIds(ids: string[], activeId: string, overId: string): str
 }
 
 export function useSortableRow(id: string, disabled?: boolean): SortableRow {
-  const { setNodeRef, transform, transition, attributes, listeners, isDragging } = useSortable({
-    id,
-    disabled,
-  })
+  const {
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    attributes,
+    listeners,
+    isDragging,
+  } = useSortable({ id, disabled })
   return {
     setNodeRef,
+    setActivatorNodeRef,
     style: { transform: CSS.Transform.toString(transform), transition } as const,
     attributes,
     listeners,

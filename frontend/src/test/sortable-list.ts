@@ -32,6 +32,7 @@ export function sortableListMock(spy: Mock) {
     },
     useSortableRow: (_id: string, disabled?: boolean) => ({
       setNodeRef: () => {},
+      setActivatorNodeRef: () => {},
       style: {},
       attributes: {},
       listeners: {},

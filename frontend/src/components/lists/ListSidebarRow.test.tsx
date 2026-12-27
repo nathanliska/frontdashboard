@@ -31,6 +31,7 @@ describe('ListSidebarRow drag handle keyboard wiring', () => {
         onDelete={vi.fn()}
         sortable={{
           setNodeRef: () => {},
+          setActivatorNodeRef: () => {},
           style: {},
           attributes: {},
           listeners: { onKeyDown },
@@ -46,6 +47,33 @@ describe('ListSidebarRow drag handle keyboard wiring', () => {
     expect(onKeyDown).toHaveBeenCalledTimes(1)
     // The row's own navigation handler must not fire for a keydown on the handle.
     expect(onSelect).not.toHaveBeenCalled()
+  })
+})
+
+describe('ListSidebarRow layout', () => {
+  it('puts the drag handle after the row actions, so the name never moves', () => {
+    render(
+      <ListSidebarRow
+        list={makeList({ name: 'Groceries' })}
+        selectedId={null}
+        canEdit
+        onSelect={vi.fn()}
+        onRename={vi.fn()}
+        onDelete={vi.fn()}
+        sortable={{
+          setNodeRef: () => {},
+          setActivatorNodeRef: () => {},
+          style: {},
+          attributes: {},
+          listeners: {},
+          isDragging: false,
+        }}
+      />,
+    )
+    const name = screen.getByText('Groceries')
+    expect(name.parentElement?.firstElementChild).toBe(name)
+    const handle = screen.getByLabelText('Reorder list')
+    expect(handle.parentElement?.lastElementChild).toBe(handle)
   })
 })
 

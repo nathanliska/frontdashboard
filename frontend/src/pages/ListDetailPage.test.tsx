@@ -112,36 +112,31 @@ describe('ListDetailPage checked pile', () => {
     expect(updateListItem).toHaveBeenCalledWith('list-1', 'item-milk', { checked: false })
   })
 
-  it('reserves the drag-handle footprint on pile rows so text columns align', () => {
+  // A row is flush left when nothing precedes its checkbox; the handle sits at the far end.
+  const startsWithCheckbox = (row: Element | null) =>
+    row?.firstElementChild?.getAttribute('aria-label')?.match(/^(Check|Uncheck)$/) != null
+
+  it('starts every row with its checkbox, whether it can be dragged or not', () => {
     const { container } = renderPage()
     fireEvent.click(screen.getByRole('button', { name: 'Checked (1)' }))
-    // Active rows show handles (2 sortable items), so the unsortable pile row must indent.
-    // Asserted on the row first: `row?.querySelector` on a missing row yields undefined, which
-    // satisfies not.toBeNull() and would pass having checked nothing.
-    const pileRow = container.querySelector('[data-item-id="item-milk"]')
-    expect(pileRow).not.toBeNull()
-    expect(pileRow?.querySelector('span[aria-hidden="true"]')).not.toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Reorder item' })).toHaveLength(2)
+    for (const id of ['item-bread', 'item-eggs', 'item-milk']) {
+      expect(startsWithCheckbox(container.querySelector(`[data-item-id="${id}"]`))).toBe(true)
+    }
+    expect(
+      container.querySelector('[data-item-id="item-bread"]')?.lastElementChild,
+    ).toHaveAccessibleName('Reorder item')
+    // The pile row can't be dragged, so a spacer holds the handle's place at the end.
+    expect(container.querySelector('[data-item-id="item-milk"]')?.lastElementChild?.tagName).toBe(
+      'SPAN',
+    )
   })
 
-  it('keeps the footprint reserved once too few items are left to sort', () => {
-    // Sorting switches off below two active items. Tying the indent to that count instead of
-    // to the list shifts every remaining row left the moment the last one is checked.
-    showDetail(
-      makeListDetail({
-        items: [
-          makeListItem({ id: 'item-bread', text: 'Bread', sort_order: 0, checked: true }),
-          makeListItem({ id: 'item-milk', text: 'Milk', sort_order: 1, checked: true }),
-        ],
-      }),
-    )
+  it('starts a one-item list, which has nothing to sort, with its checkbox too', () => {
+    showDetail(makeListDetail({ items: [makeListItem({ id: 'item-bread', text: 'Bread' })] }))
     const { container } = renderPage()
-    fireEvent.click(screen.getByRole('button', { name: 'Checked (2)' }))
-    expect(screen.getByText('All checked.')).toBeInTheDocument()
-    for (const id of ['item-bread', 'item-milk']) {
-      const row = container.querySelector(`[data-item-id="${id}"]`)
-      expect(row).not.toBeNull()
-      expect(row?.querySelector('span[aria-hidden="true"]')).not.toBeNull()
-    }
+    expect(screen.queryByRole('button', { name: 'Reorder item' })).not.toBeInTheDocument()
+    expect(startsWithCheckbox(container.querySelector('[data-item-id="item-bread"]'))).toBe(true)
   })
 
   it('renders checked items in place when the pile is toggled off, and remembers it', () => {
