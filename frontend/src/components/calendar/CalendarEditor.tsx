@@ -358,6 +358,7 @@ export const CalendarEditor = memo(function CalendarEditor({
                 value={endsAt}
                 onChange={(event) => setEndsAt(event.target.value)}
                 aria-invalid={Boolean(scheduleError)}
+                aria-describedby={scheduleError ? 'event-schedule-error' : undefined}
                 aria-label="End time"
                 className={cn(
                   FIELD_CLASS,
@@ -425,7 +426,13 @@ export const CalendarEditor = memo(function CalendarEditor({
 
         {/* Error / overlap warning */}
         {(scheduleError || overlapWarning) && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+          // Keyed so an error replacing the warning mounts fresh: a role added in place may go unread.
+          <div
+            key={scheduleError ? 'error' : 'warning'}
+            id={scheduleError ? 'event-schedule-error' : undefined}
+            role={scheduleError ? 'alert' : undefined}
+            className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300"
+          >
             {scheduleError || overlapWarning}
           </div>
         )}

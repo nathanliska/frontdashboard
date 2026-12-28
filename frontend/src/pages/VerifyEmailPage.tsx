@@ -159,7 +159,11 @@ export function VerifyEmailPage() {
           </p>
         )}
 
-        {error && <p className="mb-4 text-center text-sm text-red-400">{error}</p>}
+        {error && (
+          <p role="alert" className="mb-4 text-center text-sm text-red-400">
+            {error}
+          </p>
+        )}
 
         {alreadyVerified ? (
           <Link
