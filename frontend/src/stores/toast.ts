@@ -31,21 +31,28 @@ const AUTO_DISMISS_MS = 4000
 const ACTION_DISMISS_MS = 8000
 
 /**
- * Pending auto-dismiss timers, keyed by toast id.
+ * Pending auto-dismiss countdowns, keyed by toast id.
  *
- * The handle has to stay reachable or the timer can never be cancelled: `dismiss` would drop the
- * toast from state while its timer sat on the event loop for the full 4s. That is invisible in the
- * browser, but a Vitest worker is reused across test files, so each orphaned closure keeps this
- * store — and the module graph behind it — alive long after its test file finished.
+ * The handle has to stay reachable or the timer can never be cancelled: a Vitest worker is reused
+ * across test files, so an orphaned closure keeps this store alive long after its file finished.
+ * `timer` is unset while the countdown is paused, and `remaining` is what is left to run.
  */
-const dismissTimers = new Map<number, ReturnType<typeof setTimeout>>()
+const countdowns = new Map<
+  number,
+  { timer?: ReturnType<typeof setTimeout>; remaining: number; startedAt: number }
+>()
 
-function clearDismissTimer(id: number): void {
-  const timer = dismissTimers.get(id)
-  if (timer !== undefined) {
-    clearTimeout(timer)
-    dismissTimers.delete(id)
-  }
+function runCountdown(id: number, ms: number): void {
+  countdowns.set(id, {
+    timer: setTimeout(() => useToastStore.getState().dismiss(id), ms),
+    remaining: ms,
+    startedAt: Date.now(),
+  })
+}
+
+function clearCountdown(id: number): void {
+  clearTimeout(countdowns.get(id)?.timer)
+  countdowns.delete(id)
 }
 
 interface ToastState {
@@ -55,6 +62,9 @@ interface ToastState {
   dismiss: (id: number) => void
   /** Take the toast's action: it leaves without counting as lapsed. */
   takeAction: (id: number) => void
+  /** Hold every countdown while someone is reading or reaching for a toast. */
+  pause: () => void
+  resume: () => void
 }
 
 export const useToastStore = create<ToastState>()((set) => ({
@@ -63,18 +73,7 @@ export const useToastStore = create<ToastState>()((set) => ({
   toast(message, type = 'info', action) {
     const id = ++_nextId
     set((s) => ({ toasts: [...s.toasts, { id, type, message, action }] }))
-    // Schedule auto-dismiss. The closure captures `id` so only this toast is removed.
-    dismissTimers.set(
-      id,
-      setTimeout(
-        () => {
-          dismissTimers.delete(id)
-          set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
-          action?.onExpire?.()
-        },
-        action ? ACTION_DISMISS_MS : AUTO_DISMISS_MS,
-      ),
-    )
+    runCountdown(id, action ? ACTION_DISMISS_MS : AUTO_DISMISS_MS)
     return id
   },
 
@@ -87,12 +86,29 @@ export const useToastStore = create<ToastState>()((set) => ({
     const action = remove(id)
     action?.onAction()
   },
+
+  pause() {
+    for (const [id, countdown] of countdowns) {
+      if (countdown.timer === undefined) continue
+      clearTimeout(countdown.timer)
+      const remaining = countdown.remaining - (Date.now() - countdown.startedAt)
+      countdowns.set(id, { remaining, startedAt: 0 })
+    }
+  },
+
+  resume() {
+    for (const [id, countdown] of countdowns) {
+      if (countdown.timer === undefined) runCountdown(id, countdown.remaining)
+    }
+  },
 }))
 
 function remove(id: number): ToastAction | undefined {
-  clearDismissTimer(id)
+  clearCountdown(id)
   const action = useToastStore.getState().toasts.find((t) => t.id === id)?.action
   useToastStore.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
+  // The control that held the pause may have gone with this toast, and a removed node never blurs.
+  useToastStore.getState().resume()
   return action
 }
 
@@ -103,10 +119,10 @@ function remove(id: number): ToastAction | undefined {
  * milliseconds. Wired into the global `afterEach` in `test/setup*.ts`.
  */
 export function __resetToastStoreForTests(): void {
-  for (const timer of dismissTimers.values()) {
+  for (const { timer } of countdowns.values()) {
     clearTimeout(timer)
   }
-  dismissTimers.clear()
+  countdowns.clear()
   useToastStore.setState({ toasts: [] })
 }
 
