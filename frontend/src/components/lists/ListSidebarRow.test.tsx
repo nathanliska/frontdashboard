@@ -94,7 +94,7 @@ describe('ListSidebarRow rename validation', () => {
     fireEvent.click(screen.getByTitle('Edit name'))
     const input = screen.getByLabelText('Rename Groceries')
     fireEvent.change(input, { target: { value: '  ' } })
-    fireEvent.click(screen.getByTitle('Save list name'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     // The rename never leaves the client, and the message is attached to the field.
     expect(onRename).not.toHaveBeenCalled()

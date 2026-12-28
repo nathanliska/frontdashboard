@@ -1,4 +1,4 @@
-import { Check, GripVertical, Pencil, Trash2, X } from 'lucide-react'
+import { GripVertical, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ListSummary } from '../../api/lists'
 import { cn } from '../../utils/shared/cn'
@@ -170,10 +170,9 @@ export function ListSidebarRow({
                   event.stopPropagation()
                   void submitEdit()
                 }}
-                title="Save list name"
-                className="p-1.5 text-zinc-500 hover:text-zinc-100"
+                className="rounded px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-800 hover:text-zinc-100"
               >
-                <Check size={13} />
+                Save
               </button>
               <button
                 type="button"
@@ -181,10 +180,9 @@ export function ListSidebarRow({
                   event.stopPropagation()
                   cancelEditing()
                 }}
-                title="Cancel editing"
-                className="p-1.5 text-zinc-500 hover:text-zinc-300"
+                className="rounded px-2 py-1 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
               >
-                <X size={13} />
+                Cancel
               </button>
             </>
           ) : canEdit ? (

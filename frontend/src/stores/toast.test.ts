@@ -76,4 +76,29 @@ describe('toast store', () => {
     expect(lapsed).toHaveBeenCalledTimes(2)
     expect(taken).toHaveBeenCalledTimes(1)
   })
+
+  it('holds the countdown while paused and runs only what was left on resume', () => {
+    toast.info('read me')
+    vi.advanceTimersByTime(3000)
+    useToastStore.getState().pause()
+    vi.advanceTimersByTime(AUTO_DISMISS_MS * 2)
+    expect(useToastStore.getState().toasts).toHaveLength(1)
+
+    useToastStore.getState().resume()
+    vi.advanceTimersByTime(999)
+    expect(useToastStore.getState().toasts).toHaveLength(1)
+    vi.advanceTimersByTime(1)
+    expect(useToastStore.getState().toasts).toHaveLength(0)
+  })
+
+  it('lets the others run again when a toast is removed while they are held', () => {
+    toast.success('first', { label: 'Undo', onAction: vi.fn() })
+    toast.info('second')
+    const [first] = useToastStore.getState().toasts
+    useToastStore.getState().pause()
+
+    useToastStore.getState().takeAction(first.id)
+    vi.advanceTimersByTime(AUTO_DISMISS_MS)
+    expect(useToastStore.getState().toasts).toHaveLength(0)
+  })
 })

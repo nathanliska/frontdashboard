@@ -18,6 +18,8 @@ export function Toaster() {
   const toasts = useToastStore((s) => s.toasts)
   const dismiss = useToastStore((s) => s.dismiss)
   const takeAction = useToastStore((s) => s.takeAction)
+  const pause = useToastStore((s) => s.pause)
+  const resume = useToastStore((s) => s.resume)
 
   // The region stays mounted even when empty: screen readers only announce changes inside an
   // aria-live region that already existed, so conditionally mounting it swallowed every first
@@ -25,6 +27,13 @@ export function Toaster() {
   return (
     <div
       role="status"
+      onMouseEnter={pause}
+      onMouseLeave={resume}
+      onFocus={pause}
+      // Focus moving between toasts is not leaving the region.
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) resume()
+      }}
       className="fixed bottom-4 right-4 z-100 flex max-w-[calc(100vw-2rem)] flex-col gap-2 pointer-events-none"
     >
       {toasts.map((t) => {

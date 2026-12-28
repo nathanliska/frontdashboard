@@ -52,8 +52,9 @@ master/detail UI and surfaced on dashboards via the list widget ([FDR-003](FDR-0
   deleted, with its purge deadline and a Restore action. Trash is fetched only when opened.
 - **Deleting an item is undoable.** Delete item, in the row's menu, hides the row at once — focus
   moves to the next row's menu — and raises a toast with **Undo**. The DELETE goes out when that
-  toast lapses, timed out or dismissed, or sooner if the tab is hidden. Until then a reload of the
-  list hides the item, and a reorder sends it in its old seat, since the server still holds it.
+  toast lapses, timed out or dismissed, or sooner if the tab is hidden; its countdown holds while
+  the pointer or focus is on it. Until then a reload of the list hides the item, and a reorder
+  sends it in its old seat, since the server still holds it.
 - **Move to trash.** Delete is a single action on any list, confirmed in the row with labelled
   **Move to trash** and **Cancel** buttons — it stamps `deleted_at`, unbinds the
   widgets that showed the list, and is restorable for 30 days. The confirmation toast carries
@@ -123,7 +124,7 @@ it — and the path it used to have was unreachable. See
 [ADR-007](../adr/ADR-007-soft-delete-boundary.md). A misclick still deserves a way back next to the
 mistake, and holding the request gives one with no column, endpoint or migration; a confirm step
 on every delete was the alternative, and it taxed each deliberate delete to guard the rare slip.
-**Tradeoff:** Other clients see the item for up to eight seconds after it vanishes here. Signing
+**Tradeoff:** Other clients see the item until the toast lapses, eight seconds unless held. Signing
 out inside the window, or a tab dying without being hidden first, keeps the item — the safe way to
 fail.
 
