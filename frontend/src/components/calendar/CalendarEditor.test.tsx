@@ -68,8 +68,6 @@ describe('opening the editor', () => {
   })
 })
 
-// Every assertion here is on the end time rather than on the duration reading correctly: the
-// duration is derived from it either way, so a display-only assertion passes against the bug.
 describe('schedule error', () => {
   it('ties the error to the end field and announces it', () => {
     const { endTime } = renderEditor()
@@ -83,6 +81,25 @@ describe('schedule error', () => {
   })
 })
 
+describe('repeat end date', () => {
+  it('refuses an end date before the event, on the field, instead of letting the save fail', () => {
+    const { onSubmit } = renderEditor(
+      makeDraft({ recurrenceMode: 'daily', recurrenceEndsOn: '2026-08-01' }),
+    )
+    const field = screen.getByLabelText('Recurrence end date')
+
+    expect(field).toHaveAttribute('min', '2026-08-05')
+    expect(field).toHaveAccessibleDescription('Repeat end date must be on or after the start date.')
+    fireEvent.submit(field.closest('form') as HTMLFormElement)
+    expect(onSubmit).not.toHaveBeenCalled()
+
+    fireEvent.change(field, { target: { value: '2026-08-05' } })
+    expect(field).not.toHaveAttribute('aria-invalid')
+  })
+})
+
+// Every assertion here is on the end time rather than on the duration reading correctly: the
+// duration is derived from it either way, so a display-only assertion passes against the bug.
 describe('duration unit', () => {
   it('changes how the duration reads without changing the event', () => {
     const editor = renderEditor()
