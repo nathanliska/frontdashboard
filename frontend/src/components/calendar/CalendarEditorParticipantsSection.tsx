@@ -1,6 +1,9 @@
+import { Check } from 'lucide-react'
 import type { CalendarEventParticipantResponse } from '../../api/generated/contract'
 import { useDashboardMembers } from '../../resources/membersData'
 import { participantColor, participantInitial } from '../../utils/participantPalette'
+import { cn } from '../../utils/shared/cn'
+import { EDITOR_LABEL_CLASS } from './calendarEditorStyles'
 
 /**
  * Toggle-chip picker over the dashboard's members. A former member — named on the event but no
@@ -34,8 +37,11 @@ export function CalendarEditorParticipantsSection({
   }
 
   return (
-    <fieldset className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-3 py-2.5">
-      <legend className="px-0.5 text-xs text-zinc-500">For</legend>
+    <fieldset className="flex min-w-0 items-start gap-2">
+      <legend className="sr-only">For</legend>
+      <span aria-hidden="true" className={cn(EDITOR_LABEL_CLASS, 'pt-1.5')}>
+        For
+      </span>
       <div className="flex flex-wrap gap-1.5">
         {members.map((member) => {
           const isSelected = selected.includes(member.user_id)
@@ -45,17 +51,23 @@ export function CalendarEditorParticipantsSection({
               type="button"
               aria-pressed={isSelected}
               onClick={() => onToggle(member.user_id)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors',
                 isSelected
-                  ? 'border-zinc-500 bg-zinc-800 text-zinc-100'
-                  : 'border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
-              }`}
+                  ? 'border-zinc-300 bg-zinc-700 font-medium text-zinc-50'
+                  : 'border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200',
+              )}
             >
+              {/* The check takes the initial's place, so selecting never changes the chip's width. */}
               <span
                 className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[11px] font-semibold text-zinc-950"
                 style={{ backgroundColor: participantColor(member.user_id) }}
               >
-                {participantInitial(member.display_name)}
+                {isSelected ? (
+                  <Check size={11} strokeWidth={3} aria-hidden="true" />
+                ) : (
+                  participantInitial(member.display_name)
+                )}
               </span>
               {member.display_name}
             </button>

@@ -1,7 +1,7 @@
 # FDR-006: Calendar & Events
 
 **Status:** Active
-**Last reviewed:** 2026-12-27
+**Last reviewed:** 2026-12-28
 
 ## Overview
 
@@ -32,21 +32,30 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
   dashboard, rather than returning a calendar with events missing from it, and counts the refusal
   (`frontdashboard_calendar_listing_refusals_total`).
 - **Views.** Day, week, and month.
-- **Event editor.** An editor with an all-day toggle, a duration toolbar, timezones and weekly
-  recurrence, presented as a bottom sheet on a phone and a centred panel on a wider screen. It is a
-  real dialog: Escape closes it, Tab stays within it, the page behind neither scrolls nor reaches
-  assistive technology, and focus opens in the title field rather than on Cancel. An existing event
-  on a touch screen is the exception: there it is likely opened to read, and a focused title would
-  raise the keyboard over half the sheet.
+- **Event editor.** A bottom sheet on a phone and a narrow centred panel on a wider screen, top to
+  bottom: title; a date with an All day switch beside it; start and end times; a Repeat row that
+  reads "Every [N] [weeks]" once repeating, a Su–Sa weekday row for weekly, and an end of Never or a
+  date; participants; then Location and Notes, which stay links until used or already filled. A
+  one-line summary ("Every other Monday and Thursday") shows only where the controls don't already
+  read as it — picked weekdays or an end date — and never beside a validation error. Cancel and Save sit in a
+  footer that stays pinned while the sheet scrolls. It is a real dialog: Escape closes it, Tab stays
+  within it, the page behind neither scrolls nor reaches assistive technology, and focus opens in
+  the title field rather than on the close button. An existing event on a touch screen is the
+  exception: there it is likely opened to read, and a focused title would raise the keyboard over
+  half the sheet.
 - **An edit keeps the schedule it didn't touch.** Saving sends the times, all-day flag, repeat rule
   and timezone only when one of those fields changed, so renaming an event from another timezone
   sends none of them. A change to any of them saves the schedule in the editor's timezone.
-- **Duration is the end time, said another way.** The toolbar shows the gap between start and end in
-  minutes, hours or days; typing a duration or stepping it moves the end time, and moving the start
-  carries the duration with it. Switching the *unit* only changes how that gap reads — 90 minutes
-  becomes 1.5 hours — because asking to see a duration differently is not an edit. While a value is
-  being typed the field holds what was typed, including the empty and trailing-dot states a decimal
-  passes through, and falls back to the event's real duration if what is left behind is unusable.
+- **Duration is read out, not set.** The end time is what you edit; the gap beside it ("1 hr 30
+  min") is derived, and moving the start carries it along. A separate duration control was dropped:
+  as a second way to set the end, with its own units and partly typed states, it cost more than it
+  saved. The end date shows only when an event ends on another day, or on request, so the
+  single-day common case is one date and two times. With it, the times split into Start and End
+  rows, each holding its own date and time. A start-time edit that carries the end across midnight
+  switches layouts mid-edit; the field keeps focus but returns to its hour segment. Accepted: nothing
+  is lost, and keeping one element across both layouts would mean a CSS-ordered grid for a rare edit.
+- **A repeat cannot end before it starts.** An end date earlier than the start date is refused on
+  the field and blocks saving, rather than being sent for the server to reject.
 - **All-day means whole local days.** The editor takes a start and end date (shown inclusive —
   "ends on the 16th" — while the stored end stays exclusive), and toggling a timed event to
   all-day keeps the days it covered. Setting `all_day` snaps `starts_at` to local midnight and
