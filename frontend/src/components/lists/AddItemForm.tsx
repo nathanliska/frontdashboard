@@ -198,7 +198,7 @@ export function AddItemForm({
           <button
             type="submit"
             aria-label="Add"
-            className="shrink-0 text-zinc-500 hover:text-zinc-300 transition-colors"
+            className="-m-1.5 inline-flex size-6 shrink-0 items-center justify-center text-zinc-500 hover:text-zinc-300 transition-colors"
           >
             <Plus size={12} />
           </button>
@@ -206,7 +206,7 @@ export function AddItemForm({
           text.trim() && (
             <button
               type="submit"
-              className="text-xs text-zinc-400 hover:text-zinc-100 transition-colors"
+              className="-my-1 py-1 text-xs text-zinc-400 hover:text-zinc-100 transition-colors"
             >
               Add
             </button>

@@ -38,7 +38,7 @@ export function SessionsPanel() {
             setRevokeError(null)
             refetch()
           }}
-          className="text-sm text-sky-300 disabled:opacity-50"
+          className="-my-0.5 py-0.5 text-sm text-sky-300 disabled:opacity-50"
         >
           Refresh sessions
         </button>

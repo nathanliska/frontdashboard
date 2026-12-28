@@ -119,7 +119,7 @@ export function EditableListName({
       <button
         type="button"
         onClick={startEditing}
-        className="p-0.5 text-zinc-500 hover:text-zinc-300"
+        className="-m-1 p-1.5 text-zinc-500 hover:text-zinc-300"
         aria-label="Edit list name"
       >
         <Pencil size={14} />

@@ -339,7 +339,7 @@ export function ProfilePage() {
               {homeDashboard && (
                 <Link
                   to={ROUTES.dashboard(homeDashboard.id)}
-                  className="text-xs text-zinc-500 transition-colors hover:text-zinc-300"
+                  className="-my-1 py-1 text-xs text-zinc-500 transition-colors hover:text-zinc-300"
                 >
                   Open
                 </Link>
@@ -348,7 +348,7 @@ export function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => void updatePreferences({ home_dashboard_id: null })}
-                  className="text-xs text-zinc-500 transition-colors hover:text-zinc-300"
+                  className="-my-1 py-1 text-xs text-zinc-500 transition-colors hover:text-zinc-300"
                 >
                   Clear
                 </button>

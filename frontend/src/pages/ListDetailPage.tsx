@@ -216,7 +216,7 @@ export function ListDetailPage() {
         <button
           type="button"
           onClick={() => navigate(indexUrl)}
-          className="lg:hidden flex items-center gap-1 text-sm text-zinc-400 hover:text-zinc-100 transition-colors shrink-0"
+          className="lg:hidden -my-1 py-1 flex items-center gap-1 text-sm text-zinc-400 hover:text-zinc-100 transition-colors shrink-0"
           aria-label="Back to lists"
         >
           <ArrowLeft size={16} />
