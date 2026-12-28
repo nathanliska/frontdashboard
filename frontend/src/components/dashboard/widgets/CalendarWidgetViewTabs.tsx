@@ -19,7 +19,7 @@ export const WidgetViewTabs = memo(function WidgetViewTabs({
 }) {
   return (
     <div className={cn('shrink-0 flex flex-wrap items-center justify-between gap-2', className)}>
-      <p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">{label}</p>
+      <p className="text-[11px] uppercase tracking-[0.18em] text-zinc-500">{label}</p>
       <ViewTabButtons compact={compact} value={value} onChange={onChange} />
     </div>
   )
@@ -42,7 +42,7 @@ export const ViewTabButtons = memo(function ViewTabButtons({
           type="button"
           onClick={() => void onChange(option)}
           className={cn(
-            'rounded-md px-2 py-1 text-[10px] font-medium transition-colors',
+            'rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
             value === option ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-400 hover:text-zinc-200',
           )}
           aria-pressed={value === option}

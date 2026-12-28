@@ -81,7 +81,7 @@ const ActivityFeedItem = memo(function ActivityFeedItem({
   return (
     <div className="flex items-start gap-3 px-4 py-3 bg-zinc-900 border border-zinc-800 rounded-lg">
       <div className="flex-1 min-w-0">
-        <span className="text-[10px] uppercase tracking-[0.14em] text-zinc-400 bg-zinc-800 px-2 py-0.5 rounded-full">
+        <span className="text-[11px] uppercase tracking-[0.14em] text-zinc-400 bg-zinc-800 px-2 py-0.5 rounded-full">
           {presentation.badge}
         </span>
         <p className="text-sm text-zinc-200 mt-2">{presentation.summary}</p>

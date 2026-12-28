@@ -60,7 +60,7 @@ function BoardDrawing() {
       </Tile>
 
       <Tile className="flex flex-col justify-center gap-2">
-        <div className="grid grid-cols-7 gap-x-0.5 text-center text-[10px] text-zinc-400">
+        <div className="grid grid-cols-7 gap-x-0.5 text-center text-[11px] text-zinc-400">
           {/* Keyed by the long label because the initials repeat — two S and two T collide. */}
           {CALENDAR_WEEKDAY_LABELS.map((day, i) => (
             <span key={day}>{CALENDAR_WEEKDAY_LABELS_COMPACT[i]}</span>

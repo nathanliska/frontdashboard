@@ -125,7 +125,7 @@ export const WeekCalendarWidget = memo(function WeekCalendarWidget({
                 heading={
                   list ? (
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="w-7 text-[10px] uppercase leading-none text-zinc-500">
+                      <span className="w-7 text-[11px] uppercase leading-none text-zinc-500">
                         {WEEKDAY_SHORT.format(day)}
                       </span>
                       <CalendarDayNumber value={formatDayNumber(day)} isToday={isToday} />
@@ -134,7 +134,7 @@ export const WeekCalendarWidget = memo(function WeekCalendarWidget({
                     <div className="flex min-w-0 flex-1 items-center justify-between gap-1">
                       {/* Three letters, a date and a "+N" need ~52px; one letter needs ~40px; below
                           that the date alone carries the day, and the link's label names it. */}
-                      <span className="min-w-0 truncate text-[10px] uppercase text-zinc-500">
+                      <span className="min-w-0 truncate text-[11px] uppercase text-zinc-500">
                         <span className="@max-[52px]:hidden">{WEEKDAY_SHORT.format(day)}</span>
                         <span className="hidden @min-[40px]:@max-[52px]:inline">
                           {WEEKDAY_NARROW.format(day)}
@@ -224,7 +224,7 @@ export const MonthCalendarWidget = memo(function MonthCalendarWidget({
 
       <div
         className={cn(
-          'grid grid-cols-7 mb-0.5 text-[10px] uppercase tracking-[0.18em] text-zinc-500',
+          'grid grid-cols-7 mb-0.5 text-[11px] uppercase tracking-[0.18em] text-zinc-500',
           tight ? 'gap-0.5' : 'gap-1',
         )}
       >
@@ -275,7 +275,7 @@ export const MonthCalendarWidget = memo(function MonthCalendarWidget({
                         <span
                           title={formatCalendarOccurrenceCellTitle(dayOccurrences[0], day)}
                           className={cn(
-                            'flex min-w-0 flex-1 rounded px-0.5 text-[9px] leading-3 @max-[36px]:hidden',
+                            'flex min-w-0 flex-1 rounded px-0.5 text-[11px] leading-3 @max-[36px]:hidden',
                             occurrenceTint(dayOccurrences[0]),
                           )}
                         >
@@ -294,7 +294,7 @@ export const MonthCalendarWidget = memo(function MonthCalendarWidget({
                     )}
                     {dayOccurrences.length > 1 && (
                       <span
-                        className="shrink-0 text-[8px] text-zinc-400"
+                        className="shrink-0 text-[11px] leading-3 text-zinc-400"
                         title={hiddenOccurrencesTitle(dayOccurrences.slice(1), day)}
                       >
                         +{dayOccurrences.length - 1}

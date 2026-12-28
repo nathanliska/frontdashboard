@@ -20,7 +20,7 @@ export function ParticipantDots({
   const shown = participants.slice(0, MAX_DOTS)
   const overflow = participants.length - shown.length
   const names = participants.map((participant) => participant.display_name).join(', ')
-  const dotClass = size === 'xs' ? 'h-3.5 w-3.5 text-[8px]' : 'h-5 w-5 text-[10px]'
+  const dotClass = size === 'xs' ? 'h-4 w-4 text-[11px]' : 'h-5 w-5 text-[11px]'
 
   return (
     <span

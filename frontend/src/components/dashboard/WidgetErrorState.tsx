@@ -16,12 +16,12 @@ export function WidgetErrorState({
   return (
     <div className="h-full flex flex-col items-center justify-center gap-1">
       <p className="text-xs text-zinc-600">{title}</p>
-      <p className="text-[10px] text-zinc-600">{detail}</p>
+      <p className="text-[11px] text-zinc-600">{detail}</p>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="mt-1 rounded border border-zinc-800 px-2 py-0.5 text-[10px] text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-200"
+          className="mt-1 rounded border border-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400 transition-colors hover:border-zinc-700 hover:text-zinc-200"
         >
           Try again
         </button>

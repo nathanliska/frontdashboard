@@ -54,12 +54,12 @@ function NotificationFeedItem({ notification, onOpen, variant }: NotificationFee
       >
         {unread && <span className="mt-1.5 shrink-0 w-1.5 h-1.5 rounded-full bg-blue-500" />}
         <div className={cn('flex-1 min-w-0', !unread && 'pl-4')}>
-          <p className="text-[10px] uppercase tracking-[0.14em] text-blue-300/80">
+          <p className="text-[11px] uppercase tracking-[0.14em] text-blue-300/80">
             {getNotificationTypeLabel(notification.type)}
           </p>
           <p className="text-xs font-medium text-zinc-200 truncate">{notification.title}</p>
           <p className="text-xs text-zinc-500 mt-0.5 truncate">{notification.body}</p>
-          <p className="text-[10px] text-zinc-600 mt-1">
+          <p className="text-[11px] text-zinc-600 mt-1">
             {new Date(notification.created_at).toLocaleString()}
           </p>
         </div>
@@ -81,7 +81,7 @@ function NotificationFeedItem({ notification, onOpen, variant }: NotificationFee
       {unread && <span className="mt-2 shrink-0 w-1.5 h-1.5 rounded-full bg-blue-500" />}
       <div className={cn('flex-1 min-w-0', !unread && 'pl-4')}>
         <div className="flex items-center gap-2">
-          <span className="text-[10px] uppercase tracking-[0.14em] text-blue-300/80 bg-blue-500/10 border border-blue-500/20 rounded-full px-2 py-0.5">
+          <span className="text-[11px] uppercase tracking-[0.14em] text-blue-300/80 bg-blue-500/10 border border-blue-500/20 rounded-full px-2 py-0.5">
             {getNotificationTypeLabel(notification.type)}
           </span>
         </div>

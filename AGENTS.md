@@ -165,7 +165,7 @@ make audit       # dependency CVE audit (osv-scanner, both lockfiles)
 
 ## Which Rules Fail the Build
 
-Most rules in this file are judgment you are trusted with. These thirteen are not — each has a test
+Most rules in this file are judgment you are trusted with. These fourteen are not — each has a test
 that fails CI, and its failure message tells you what to do. Everything else here is guidance,
 so if you are wondering whether a convention bites, this table is the answer.
 
@@ -184,6 +184,7 @@ so if you are wondering whether a convention bites, this table is the answer.
 | A hand-written `@container` rule names a class that declares one | `test_css_container_coverage.py` | Below, *Frontend Principles* |
 | The header reserve is released where the floating menu button hides | `hamburgerReserveCoverage.test.ts` | Below, *Frontend Principles* |
 | `--breakpoint-nav` is the sum of the terms it is derived from | `test_nav_breakpoint_coverage.py` | Below, *Frontend Principles* |
+| No text is set below 11px | `textSizeCoverage.test.ts` | — |
 
 These guards read source, so a refactor can make one **pass having checked nothing**, which looks
 exactly like a satisfied one. A guard that discovers what to check must fail when it discovers

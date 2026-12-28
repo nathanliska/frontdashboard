@@ -164,7 +164,7 @@ export function AddItemForm({
             >
               <Undo2 size={compact ? 11 : 13} className="shrink-0 text-zinc-500" />
               <span className="truncate line-through">{item.text}</span>
-              <span className="ml-auto shrink-0 text-[10px] text-zinc-600">re-add</span>
+              <span className="ml-auto shrink-0 text-[11px] text-zinc-600">re-add</span>
             </button>
           ))}
         </div>

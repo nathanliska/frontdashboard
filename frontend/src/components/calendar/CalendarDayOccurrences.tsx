@@ -16,7 +16,7 @@ export const OCCURRENCE_ROW_GAP = 2
  * Rounded up, so a rounding error costs a row rather than clipping one.
  */
 const DENSITY = {
-  week: { rowHeight: 21, pill: 'px-1.5 py-1 leading-tight' },
+  week: { rowHeight: 22, pill: 'px-1.5 py-1 leading-tight' },
   month: { rowHeight: 16, pill: 'px-1 leading-4' },
 } as const
 
@@ -101,7 +101,7 @@ export function CalendarDayOccurrences({
           // `leading-none`, or it outgrows the compact date and busy cells get less body than
           // the cell every other one is measured by.
           <span
-            className="shrink-0 text-[9px] leading-none text-zinc-400"
+            className="shrink-0 text-[11px] leading-none text-zinc-400"
             title={hiddenOccurrencesTitle(occurrences.slice(visible), day)}
           >
             +{hidden}
@@ -116,7 +116,7 @@ export function CalendarDayOccurrences({
               key={`${occurrence.event_id}:${occurrence.original_start}`}
               title={formatCalendarOccurrenceCellTitle(occurrence, day)}
               className={cn(
-                'flex items-center gap-1 rounded text-[10px] @max-[80px]:px-0.5',
+                'flex items-center gap-1 rounded text-[11px] @max-[80px]:px-0.5',
                 pill,
                 occurrenceTint(occurrence),
               )}

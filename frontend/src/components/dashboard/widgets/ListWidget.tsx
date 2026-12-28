@@ -139,7 +139,7 @@ export function ListWidget({
       {item.due_date && (
         <span
           className={cn(
-            'shrink-0 rounded px-1 py-0.5 text-[9px] tabular-nums leading-none mt-0.5',
+            'shrink-0 rounded px-1 py-0.5 text-[11px] tabular-nums leading-none mt-0.5',
             !item.checked && item.due_date < dateKey(startOfDay(new Date()))
               ? 'bg-red-500/10 text-red-400'
               : 'bg-zinc-800 text-zinc-500',
@@ -156,7 +156,7 @@ export function ListWidget({
       {total > 0 && (
         <div className="shrink-0">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] text-zinc-600">
+            <span className="text-[11px] text-zinc-600">
               {checkedCount}/{total} done
             </span>
             {/* Free space at the row's end — the toggle costs the tile no extra height,
@@ -199,7 +199,7 @@ export function ListWidget({
               type="button"
               onClick={() => setPileOpen(!pileOpen)}
               aria-expanded={pileOpen}
-              className="w-full flex items-center gap-1 px-0.5 py-0.5 text-[10px] text-zinc-600 hover:text-zinc-200 transition-colors"
+              className="w-full flex items-center gap-1 px-0.5 py-0.5 text-[11px] text-zinc-600 hover:text-zinc-200 transition-colors"
             >
               {pileOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
               Checked ({pile.length})

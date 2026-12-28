@@ -89,11 +89,11 @@ export function DashboardEditorPage() {
         </h1>
         {dashboard.is_shared && (
           <div className="order-3 basis-full sm:order-0 sm:basis-auto flex items-center gap-2 text-xs">
-            <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-400">
+            <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-400">
               Shared
             </span>
             {!canEdit && (
-              <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-400">
+              <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-400">
                 View only
               </span>
             )}

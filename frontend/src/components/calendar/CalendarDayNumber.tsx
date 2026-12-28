@@ -1,7 +1,7 @@
 import { cn } from '../../utils/shared/cn'
 
 /** The compact widget badge's rendered height, for a caller deciding what fits under it. */
-export const DAY_NUMBER_HEIGHT = 9
+export const DAY_NUMBER_HEIGHT = 11
 
 export function CalendarDayNumber({
   value,
@@ -22,11 +22,10 @@ export function CalendarDayNumber({
     <span
       className={cn(
         'inline-flex items-center justify-center rounded-full font-medium transition-colors',
-        // The margins keep the page's 14px badge to the 9px the compact one takes, or a phone's
-        // cell loses an event row.
+        // The margins net the page's 14px badge to 9px, or a phone's cell loses an event row.
         page
           ? '-mx-0.5 -mt-0.5 -mb-[3px] h-3.5 px-1 text-xs leading-none'
-          : 'min-w-3.5 px-0.5 text-[9px] leading-none',
+          : 'min-w-3.5 px-0.5 text-[11px] leading-none',
         // No ring when selected: the cell's border shows that, and a ring would crowd its corner.
         isToday
           ? 'bg-zinc-100 text-zinc-950'

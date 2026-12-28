@@ -52,7 +52,7 @@ export function CalendarEditorParticipantsSection({
               }`}
             >
               <span
-                className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-semibold text-zinc-950"
+                className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[11px] font-semibold text-zinc-950"
                 style={{ backgroundColor: participantColor(member.user_id) }}
               >
                 {participantInitial(member.display_name)}
@@ -69,7 +69,7 @@ export function CalendarEditorParticipantsSection({
             onClick={() => onToggle(participant.user_id)}
             className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-500"
           >
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-zinc-700 text-[9px] font-semibold text-zinc-300">
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-zinc-700 text-[11px] font-semibold text-zinc-300">
               {participantInitial(participant.display_name)}
             </span>
             {participant.display_name}

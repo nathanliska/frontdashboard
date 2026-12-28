@@ -256,7 +256,7 @@ export const CalendarEditor = memo(function CalendarEditor({
       {/* Header */}
       <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-4">
         <div className="flex min-w-0 items-center gap-2">
-          <p className="shrink-0 rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-500">
+          <p className="shrink-0 rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-500">
             {mode === 'edit' ? 'Edit event' : 'Add event'}
           </p>
           <p className="truncate text-xs text-zinc-500">{dashboardLabel}</p>

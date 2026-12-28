@@ -295,7 +295,7 @@ export function CalendarPage() {
                 {CALENDAR_WEEKDAY_LABELS.map((label) => (
                   <div
                     key={label}
-                    className="min-w-0 px-1 py-1 text-center text-[10px] uppercase tracking-[0.18em] text-zinc-500"
+                    className="min-w-0 px-1 py-1 text-center text-[11px] uppercase tracking-[0.18em] text-zinc-500"
                   >
                     {label}
                   </div>
@@ -381,7 +381,7 @@ export function CalendarPage() {
                     {showTrash ? 'Trash' : formatHeadingDate(selectedDate)}
                   </h2>
                   {!showTrash && dateKey(selectedDate) === dateKey(today) && (
-                    <span className="rounded-full border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-zinc-400">
+                    <span className="rounded-full border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[11px] uppercase tracking-[0.14em] text-zinc-400">
                       Today
                     </span>
                   )}
@@ -406,7 +406,7 @@ export function CalendarPage() {
                   {showTrash ? 'Back' : 'Trash'}
                 </button>
                 {activeDashboard && !canEdit && (
-                  <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-zinc-400">
+                  <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-400">
                     View only
                   </span>
                 )}

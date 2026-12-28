@@ -234,7 +234,7 @@ export function ListDetailPage() {
         )}
         <TypeBadge type={detail.list_type} />
         {viewOnly && (
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium text-zinc-400 bg-zinc-800">
+          <span className="px-1.5 py-0.5 rounded text-[11px] font-medium text-zinc-400 bg-zinc-800">
             View only
           </span>
         )}
