@@ -85,6 +85,11 @@ export const CalendarEditor = memo(function CalendarEditor({
 
   const dashboardLabel = activeDashboardName ?? 'the selected dashboard'
   const isRepeating = recurrenceMode !== 'none'
+  // The rule stops at the last second of its end date, so any day from the start's own on is valid.
+  const recurrenceEndError =
+    isRepeating && recurrenceEndsOn && recurrenceEndsOn < startsAt.slice(0, 10)
+      ? 'Repeat end date must be on or after the start date.'
+      : null
   const recurrenceIntervalNumber = Math.max(Number(recurrenceInterval) || 1, 1)
   const parsedStart = new Date(startsAt)
   const parsedEnd = new Date(endsAt)
@@ -230,7 +235,7 @@ export const CalendarEditor = memo(function CalendarEditor({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (scheduleError || submitting) return
+    if (scheduleError || recurrenceEndError || submitting) return
     setSubmitting(true)
     try {
       await onSubmit({
@@ -400,6 +405,8 @@ export const CalendarEditor = memo(function CalendarEditor({
             recurrenceMode={recurrenceMode}
             recurrenceInterval={recurrenceInterval}
             recurrenceEndsOn={recurrenceEndsOn}
+            recurrenceEndsOnMin={startsAt.slice(0, 10)}
+            recurrenceEndError={recurrenceEndError}
             recurrenceWeekdays={recurrenceWeekdays}
             recurrenceSummary={recurrenceSummary}
             onAdjustRecurrenceInterval={adjustRecurrenceInterval}
@@ -449,7 +456,7 @@ export const CalendarEditor = memo(function CalendarEditor({
         </button>
         <button
           type="submit"
-          disabled={submitting || Boolean(scheduleError)}
+          disabled={submitting || Boolean(scheduleError) || Boolean(recurrenceEndError)}
           className="h-11 flex-1 rounded-xl bg-zinc-100 px-4 text-sm font-semibold text-zinc-950 shadow-[0_2px_20px_rgba(255,255,255,0.08)] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500 sm:h-10"
         >
           {submitting

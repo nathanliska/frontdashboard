@@ -38,6 +38,13 @@ describe('stepDurationMinutes', () => {
     expect(stepDurationMinutes(15, 'hours', -1)).toBe(15)
   })
 
+  it('never lengthens an event already shorter than the unit minimum when stepping down', () => {
+    // A quarter day is 360 minutes; two hours shown in days must not snap up to it.
+    expect(stepDurationMinutes(120, 'days', -1)).toBe(120)
+    expect(stepDurationMinutes(10, 'hours', -1)).toBe(10)
+    expect(stepDurationMinutes(420, 'days', -1)).toBe(360)
+  })
+
   it('starts from the unit minimum when there is no duration to step from', () => {
     expect(stepDurationMinutes(null, 'minutes', 1)).toBe(30)
   })

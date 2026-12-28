@@ -22,6 +22,8 @@ export const CalendarEditorRepeatSection = memo(function CalendarEditorRepeatSec
   recurrenceMode,
   recurrenceInterval,
   recurrenceEndsOn,
+  recurrenceEndsOnMin,
+  recurrenceEndError,
   recurrenceWeekdays,
   recurrenceSummary,
   onAdjustRecurrenceInterval,
@@ -33,6 +35,8 @@ export const CalendarEditorRepeatSection = memo(function CalendarEditorRepeatSec
   recurrenceMode: RepeatCadenceMode
   recurrenceInterval: string
   recurrenceEndsOn: string
+  recurrenceEndsOnMin: string
+  recurrenceEndError: string | null
   recurrenceWeekdays: number[]
   recurrenceSummary: string
   onAdjustRecurrenceInterval: (delta: number) => void
@@ -118,11 +122,24 @@ export const CalendarEditorRepeatSection = memo(function CalendarEditorRepeatSec
         <input
           type="date"
           value={recurrenceEndsOn}
+          min={recurrenceEndsOnMin}
           onChange={(event) => onRecurrenceEndsOnChange(event.target.value)}
           aria-label="Recurrence end date"
-          className="h-9 min-w-0 flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-sm text-zinc-100 focus:border-zinc-700 focus:outline-none"
+          aria-invalid={recurrenceEndError ? true : undefined}
+          aria-describedby={recurrenceEndError ? 'recurrence-end-error' : undefined}
+          className={cn(
+            'h-9 min-w-0 flex-1 rounded-xl border bg-zinc-950 px-3 text-sm text-zinc-100 focus:outline-none',
+            recurrenceEndError
+              ? 'border-rose-500/40 focus:border-rose-400'
+              : 'border-zinc-800 focus:border-zinc-700',
+          )}
         />
       </div>
+      {recurrenceEndError && (
+        <p id="recurrence-end-error" role="alert" className="px-0.5 text-xs text-rose-300">
+          {recurrenceEndError}
+        </p>
+      )}
 
       <p className="px-0.5 text-xs text-zinc-500">{recurrenceSummary}</p>
     </div>

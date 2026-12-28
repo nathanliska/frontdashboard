@@ -47,7 +47,10 @@ export function stepDurationMinutes(
 ): number {
   const minimum = toDurationMinutes(getMinimumDurationValue(unit), unit)
   const step = toDurationMinutes(getDurationStep(unit), unit)
-  return Math.max(minimum, (durationMinutes ?? minimum) + delta * step)
+  const current = durationMinutes ?? minimum
+  // The floor is the unit minimum, or the event itself when it is already shorter: stepping down
+  // must never lengthen it.
+  return Math.max(Math.min(minimum, current), current + delta * step)
 }
 
 /**
