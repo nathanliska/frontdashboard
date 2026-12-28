@@ -2,6 +2,7 @@ import { Mail, X } from 'lucide-react'
 import { type FormEvent, useRef, useState } from 'react'
 import { apiRequestEmailChange } from '../../api/auth'
 import { ApiError } from '../../api/http'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { FormField } from '../ui/FormField'
 import { SettingsRow } from '../ui/SettingsRow'
 
@@ -105,11 +106,7 @@ export function EmailChangeRow({ email }: { email: string }) {
             error={errors.password}
             required
           />
-          {errors.form && (
-            <p className="text-sm text-red-400" role="alert">
-              {errors.form}
-            </p>
-          )}
+          <ErrorMessage size="sm">{errors.form}</ErrorMessage>
           <div className="flex items-center justify-end">
             <button
               type="submit"

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { SessionCursor } from '../../api/generated/contract'
 import { revokeOtherSession, useSessions } from '../../resources/sessionsData'
 import { currentSessionGeneration } from '../../stores/sessionGeneration'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { LoadingBlock } from '../ui/Spinner'
 
 /** A snapshot of live sign-ins with explicit refresh and immediate local removal after revocation. */
@@ -47,11 +48,7 @@ export function SessionsPanel() {
         Sign-ins that can still access your account. Activity times are approximate. Refresh to
         check for changes on other devices.
       </p>
-      {(error || revokeError) && (
-        <p role="alert" className="text-sm text-red-300">
-          {revokeError ?? error?.message}
-        </p>
-      )}
+      <ErrorMessage size="sm">{revokeError ?? error?.message}</ErrorMessage>
       {!data && loading && <LoadingBlock label="Loading sessions" />}
       {data && (
         <ul className="space-y-3">

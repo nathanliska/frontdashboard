@@ -1,7 +1,10 @@
 import { GripVertical, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ListSummary } from '../../api/lists'
+import { useInlineRename } from '../../hooks/useInlineRename'
 import { cn } from '../../utils/shared/cn'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { RenameActions } from '../ui/RenameActions'
 import type { SortableRow } from './SortableList'
 import { TypeBadge } from './TypeBadge'
 
@@ -22,20 +25,17 @@ export function ListSidebarRow({
   onDelete: (listId: string) => Promise<void>
   sortable?: SortableRow
 }) {
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(list.name)
+  const rename = useInlineRename({
+    value: list.name,
+    errorId: `${list.id}-name-error`,
+    emptyMessage: 'List name cannot be empty.',
+    onSave: (name) => onRename(list.id, name),
+  })
+  const editing = rename.editing
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
   const cancelDeleteRef = useRef<HTMLButtonElement>(null)
   const trashRef = useRef<HTMLButtonElement>(null)
   const wasConfirmingDelete = useRef(false)
-
-  useEffect(() => {
-    if (!editing) return
-    inputRef.current?.focus()
-    inputRef.current?.select()
-  }, [editing])
 
   // Each side replaces the button that had focus, which would otherwise drop to the page body.
   useEffect(() => {
@@ -43,35 +43,6 @@ export function ListSidebarRow({
     else if (wasConfirmingDelete.current) trashRef.current?.focus()
     wasConfirmingDelete.current = confirmingDelete
   }, [confirmingDelete])
-
-  function startEditing() {
-    setConfirmingDelete(false)
-    setDraft(list.name)
-    setError(null)
-    setEditing(true)
-  }
-
-  function cancelEditing() {
-    setDraft(list.name)
-    setError(null)
-    setEditing(false)
-  }
-
-  async function submitEdit() {
-    // Validated here so the message can be attached to this input rather than toasted.
-    if (!draft.trim()) {
-      setError('List name cannot be empty.')
-      inputRef.current?.focus()
-      return
-    }
-    setError(null)
-    try {
-      await onRename(list.id, draft)
-      setEditing(false)
-    } catch {
-      // keep the editor open so the user can retry
-    }
-  }
 
   return (
     // biome-ignore lint/a11y/useSemanticElements: the row contains real action buttons, so the outer click target cannot itself be a button
@@ -104,31 +75,12 @@ export function ListSidebarRow({
       <div className="flex items-start justify-between gap-2">
         {editing ? (
           <input
-            ref={inputRef}
-            value={draft}
+            {...rename.inputProps}
             aria-label={`Rename ${list.name}`}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${list.id}-name-error` : undefined}
-            onChange={(event) => {
-              setDraft(event.target.value)
-              if (error) setError(null)
-            }}
             onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                event.stopPropagation()
-                void submitEdit()
-              }
-              if (event.key === 'Escape') {
-                event.preventDefault()
-                event.stopPropagation()
-                cancelEditing()
-              }
-            }}
             className={cn(
               'min-w-0 flex-1 bg-zinc-800 border rounded px-2 py-1 text-sm font-medium text-zinc-100 focus:outline-none',
-              error
+              rename.error
                 ? 'border-red-500/60 focus:border-red-500'
                 : 'border-zinc-700 focus:border-zinc-500',
             )}
@@ -163,35 +115,15 @@ export function ListSidebarRow({
               </button>
             </>
           ) : editing ? (
-            <>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  void submitEdit()
-                }}
-                className="rounded px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-800 hover:text-zinc-100"
-              >
-                Save
-              </button>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  cancelEditing()
-                }}
-                className="rounded px-2 py-1 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
-              >
-                Cancel
-              </button>
-            </>
+            <RenameActions onSave={() => void rename.submit()} onCancel={rename.cancel} />
           ) : canEdit ? (
             <>
               <button
                 type="button"
                 onClick={(event) => {
                   event.stopPropagation()
-                  startEditing()
+                  setConfirmingDelete(false)
+                  rename.start()
                 }}
                 title="Edit name"
                 className="p-1.5 text-zinc-500 hover:text-zinc-300"
@@ -238,11 +170,9 @@ export function ListSidebarRow({
           )}
         </div>
       </div>
-      {error && (
-        <p id={`${list.id}-name-error`} role="alert" className="mt-1 text-xs text-red-400">
-          {error}
-        </p>
-      )}
+      <ErrorMessage id={`${list.id}-name-error`} className="mt-1">
+        {rename.error}
+      </ErrorMessage>
       <div className="flex items-center gap-2 mt-1">
         <TypeBadge type={list.list_type} />
         <span className="text-xs text-zinc-600">

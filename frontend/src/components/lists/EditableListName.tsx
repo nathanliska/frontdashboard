@@ -1,6 +1,8 @@
 import { Pencil } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useInlineRename } from '../../hooks/useInlineRename'
 import { cn } from '../../utils/shared/cn'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { RenameActions } from '../ui/RenameActions'
 
 export function EditableListName({
   name,
@@ -11,104 +13,39 @@ export function EditableListName({
   activeDashboardName?: string
   onRename: (name: string) => Promise<void>
 }) {
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(name)
-  const [error, setError] = useState<string | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const rename = useInlineRename({
+    value: name,
+    errorId: 'list-name-error',
+    emptyMessage: 'List name cannot be empty.',
+    onSave: onRename,
+  })
 
-  useEffect(() => {
-    if (!editing) return
-    inputRef.current?.focus()
-    inputRef.current?.select()
-  }, [editing])
-
-  function startEditing() {
-    setDraft(name)
-    setError(null)
-    setEditing(true)
-  }
-
-  function cancelEditing() {
-    setDraft(name)
-    setError(null)
-    setEditing(false)
-  }
-
-  async function submitEdit() {
-    // Validated here rather than by the caller, so the message can be attached to this input
-    // instead of floating away in a toast.
-    if (!draft.trim()) {
-      setError('List name cannot be empty.')
-      inputRef.current?.focus()
-      return
-    }
-    setError(null)
-    try {
-      await onRename(draft)
-      setEditing(false)
-    } catch {
-      // keep the editor open so the user can retry
-    }
-  }
-
-  if (editing) {
+  if (rename.editing) {
     return (
       <>
         <input
-          ref={inputRef}
+          {...rename.inputProps}
           name="list-name"
-          value={draft}
           aria-label="List name"
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? 'list-name-error' : undefined}
-          onChange={(event) => {
-            setDraft(event.target.value)
-            if (error) setError(null)
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              void submitEdit()
-            }
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              cancelEditing()
-            }
-          }}
           className={cn(
             'min-w-0 flex-1 bg-zinc-800 border rounded px-2 py-1 text-sm font-medium text-zinc-100 focus:outline-none',
-            error
+            rename.error
               ? 'border-red-500/60 focus:border-red-500'
               : 'border-zinc-700 focus:border-zinc-500',
           )}
         />
-        <p
+        <ErrorMessage
           id="list-name-error"
-          role="alert"
-          className="order-last basis-full sm:order-0 sm:basis-auto text-xs text-red-400"
-          hidden={!error}
+          className="order-last basis-full sm:order-0 sm:basis-auto"
         >
-          {error}
-        </p>
-        {!error && (
+          {rename.error}
+        </ErrorMessage>
+        {!rename.error && (
           <p className="order-last basis-full sm:order-0 sm:basis-auto text-xs text-zinc-500">
             Managed by {activeDashboardName ?? 'this dashboard'}.
           </p>
         )}
-        <button
-          type="button"
-          onClick={() => void submitEdit()}
-          className="rounded px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-800 hover:text-zinc-100"
-        >
-          Save
-        </button>
-        <button
-          type="button"
-          onClick={cancelEditing}
-          className="rounded px-2 py-1 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
-        >
-          Cancel
-        </button>
+        <RenameActions onSave={() => void rename.submit()} onCancel={rename.cancel} />
       </>
     )
   }
@@ -118,7 +55,7 @@ export function EditableListName({
       <ListName name={name} />
       <button
         type="button"
-        onClick={startEditing}
+        onClick={rename.start}
         className="-m-1 p-1.5 text-zinc-500 hover:text-zinc-300"
         aria-label="Edit list name"
       >

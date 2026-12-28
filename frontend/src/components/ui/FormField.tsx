@@ -1,5 +1,6 @@
 import type { InputHTMLAttributes, Ref } from 'react'
 import { cn } from '../../utils/shared/cn'
+import { ErrorMessage } from './ErrorMessage'
 
 /** A labelled input whose error is attached to the field itself.
  *
@@ -54,11 +55,7 @@ export function FormField({
           {hint}
         </p>
       )}
-      {error && (
-        <p id={errorId} role="alert" className="text-xs text-red-400">
-          {error}
-        </p>
-      )}
+      <ErrorMessage id={errorId}>{error}</ErrorMessage>
     </div>
   )
 }

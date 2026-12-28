@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ApiError, apiResendVerification } from '../api/auth'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
@@ -159,11 +160,9 @@ export function VerifyEmailPage() {
           </p>
         )}
 
-        {error && (
-          <p role="alert" className="mb-4 text-center text-sm text-red-400">
-            {error}
-          </p>
-        )}
+        <ErrorMessage size="sm" className="mb-4 text-center">
+          {error}
+        </ErrorMessage>
 
         {alreadyVerified ? (
           <Link
