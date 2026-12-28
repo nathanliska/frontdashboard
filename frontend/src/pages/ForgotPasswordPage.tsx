@@ -50,7 +50,11 @@ export function ForgotPasswordPage() {
             />
           </div>
 
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-red-400">
+              {error}
+            </p>
+          )}
           {message && <p className="text-sm text-emerald-400">{message}</p>}
 
           <button

@@ -53,7 +53,7 @@ export function WidgetContainer({
         <span className="min-w-0 text-[11px] sm:text-xs text-zinc-500 truncate">
           {widgetLabel(widget)}
         </span>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-3 shrink-0">
           {listId || widget.widget_type === 'calendar' || widget.widget_type === 'agenda' ? (
             <Link
               to={
@@ -63,7 +63,7 @@ export function WidgetContainer({
               }
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
-              className="text-zinc-600 hover:text-zinc-200 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
+              className="-m-1.5 inline-flex size-6 items-center justify-center text-zinc-600 hover:text-zinc-200 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
               aria-label={
                 widget.widget_type === 'calendar' || widget.widget_type === 'agenda'
                   ? 'Open calendar'
@@ -81,7 +81,7 @@ export function WidgetContainer({
                 e.stopPropagation()
                 onRemove()
               }}
-              className="text-zinc-600 hover:text-red-400 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
+              className="-m-1.5 inline-flex size-6 items-center justify-center text-zinc-600 hover:text-red-400 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
               aria-label="Remove widget"
             >
               <X size={12} />

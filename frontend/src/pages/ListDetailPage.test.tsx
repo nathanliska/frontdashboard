@@ -218,6 +218,23 @@ describe('ListDetailPage deleting an item', () => {
   })
 })
 
+describe('ListDetailPage renaming an item', () => {
+  it('treats clearing the text as backing out, with no error toast', async () => {
+    showDetail(makeDetail())
+    renderPage()
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for Bread' }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit item' }))
+    const input = await screen.findByLabelText('Item text')
+    fireEvent.change(input, { target: { value: '   ' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(await screen.findByText('Bread')).toBeInTheDocument()
+    expect(updateListItem).not.toHaveBeenCalled()
+    expect(toastError).not.toHaveBeenCalled()
+  })
+})
+
 describe('ListDetailPage item reordering', () => {
   // Reordering is offered only when it can actually do something: an editable list with enough
   // items to have an order worth changing.

@@ -275,7 +275,7 @@ export function ListsLayout() {
             <button
               type="button"
               onClick={() => setShowCreate(true)}
-              className="shrink-0 flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-100 transition-colors"
+              className="shrink-0 -my-0.5 py-0.5 flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-100 transition-colors"
             >
               <Plus size={16} />
               New list

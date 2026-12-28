@@ -79,7 +79,7 @@ export function DashboardEditorPage() {
         <button
           type="button"
           onClick={() => navigate(ROUTES.dashboards)}
-          className="text-zinc-500 hover:text-zinc-300 transition-colors"
+          className="-m-1 p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
           aria-label="Back to dashboards"
         >
           <ArrowLeft size={16} />

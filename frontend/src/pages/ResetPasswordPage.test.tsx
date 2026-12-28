@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiCheckPasswordResetToken } from '../api/auth'
@@ -70,5 +70,18 @@ describe('ResetPasswordPage', () => {
 
     expect(await screen.findByText(/reset link is incomplete/i)).toBeVisible()
     await waitFor(() => expect(mockedCheck).not.toHaveBeenCalled())
+  })
+
+  it('announces a form error rather than only painting it', async () => {
+    mockedCheck.mockResolvedValue(true)
+    renderAt('?token=live')
+
+    fireEvent.change(await screen.findByLabelText(/new password/i), {
+      target: { value: 'a-long-password-1' },
+    })
+    fireEvent.change(screen.getByLabelText(/confirm/i), { target: { value: 'a-long-password-2' } })
+    fireEvent.submit(screen.getByLabelText(/new password/i).closest('form') as HTMLFormElement)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Passwords do not match.')
   })
 })

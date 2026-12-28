@@ -85,7 +85,7 @@ export function NotificationPanel({
                 <button
                   type="button"
                   onClick={() => void markAllRead()}
-                  className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors flex items-center gap-1"
+                  className="-my-1 py-1 text-xs text-zinc-500 hover:text-zinc-300 transition-colors flex items-center gap-1"
                 >
                   <Check size={11} />
                   Mark all read

@@ -128,11 +128,8 @@ export function ListDetailPage() {
   async function handleRenameItem(itemId: string, text: string) {
     const trimmedText = text.trim()
     const currentText = detail?.items.find((item) => item.id === itemId)?.text
-    if (!trimmedText) {
-      toast.error('Item name cannot be empty.')
-      return
-    }
-    if (!currentText || trimmedText === currentText) return
+    // Clearing the text reads as backing out, not as a mistake to report: the item keeps its name.
+    if (!trimmedText || !currentText || trimmedText === currentText) return
     await updateListItem(listId, itemId, { text: trimmedText })
   }
 
@@ -216,7 +213,7 @@ export function ListDetailPage() {
         <button
           type="button"
           onClick={() => navigate(indexUrl)}
-          className="lg:hidden flex items-center gap-1 text-sm text-zinc-400 hover:text-zinc-100 transition-colors shrink-0"
+          className="lg:hidden -my-1 py-1 flex items-center gap-1 text-sm text-zinc-400 hover:text-zinc-100 transition-colors shrink-0"
           aria-label="Back to lists"
         >
           <ArrowLeft size={16} />

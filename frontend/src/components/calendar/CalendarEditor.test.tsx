@@ -70,6 +70,19 @@ describe('opening the editor', () => {
 
 // Every assertion here is on the end time rather than on the duration reading correctly: the
 // duration is derived from it either way, so a display-only assertion passes against the bug.
+describe('schedule error', () => {
+  it('ties the error to the end field and announces it', () => {
+    const { endTime } = renderEditor()
+    fireEvent.change(screen.getByLabelText('End time'), { target: { value: '2026-08-05T08:00' } })
+
+    expect(endTime()).toBe('2026-08-05T08:00')
+    expect(screen.getByLabelText('End time')).toHaveAccessibleDescription(
+      'End time must be after the start time.',
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('End time must be after the start time.')
+  })
+})
+
 describe('duration unit', () => {
   it('changes how the duration reads without changing the event', () => {
     const editor = renderEditor()

@@ -79,7 +79,7 @@ export function NotificationsPage() {
           <button
             type="button"
             onClick={() => void markAllRead()}
-            className="shrink-0 flex items-center gap-1.5 text-xs sm:text-sm text-zinc-400 hover:text-zinc-100 transition-colors"
+            className="shrink-0 -my-1 py-1 flex items-center gap-1.5 text-xs sm:text-sm text-zinc-400 hover:text-zinc-100 transition-colors"
           >
             <Check size={14} />
             Mark all read

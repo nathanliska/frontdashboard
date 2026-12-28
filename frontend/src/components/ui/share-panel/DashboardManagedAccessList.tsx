@@ -45,7 +45,7 @@ export function DashboardManagedAccessList({
                 </div>
                 <Link
                   to={ROUTES.dashboard(dashboard.dashboard_id)}
-                  className="shrink-0 inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+                  className="shrink-0 -my-1 py-1 inline-flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
                 >
                   Open
                   <ExternalLink size={12} />
