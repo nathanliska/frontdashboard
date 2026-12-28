@@ -182,7 +182,7 @@ describe('ListsLayout / ListDetailPage', () => {
 
     // Delete is offered on every row now (trash is recoverable), behind an inline confirm.
     fireEvent.click(screen.getByTitle('Move to trash'))
-    fireEvent.click(screen.getByTitle('Confirm move to trash'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
 
     await waitFor(() => {
       expect(vi.mocked(deleteList)).toHaveBeenCalledWith('list-1', 'dash-1')
@@ -214,7 +214,7 @@ describe('ListsLayout / ListDetailPage', () => {
 
     // Delete is offered on every row now (trash is recoverable), behind an inline confirm.
     fireEvent.click(screen.getByTitle('Move to trash'))
-    fireEvent.click(screen.getByTitle('Confirm move to trash'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
 
     await waitFor(() => {
       expect(vi.mocked(deleteList)).toHaveBeenCalledWith('list-1', 'dash-1')

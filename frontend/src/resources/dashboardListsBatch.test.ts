@@ -9,7 +9,7 @@ import {
 const { apiGetListDetails } = vi.hoisted(() => ({ apiGetListDetails: vi.fn() }))
 vi.mock('../api/lists', () => ({ apiGetListDetails }))
 
-const answer = (name: string) => [{ id: 'list-1', name }] as unknown as ListDetail[]
+const answer = (name: string) => [{ id: 'list-1', name, items: [] }] as unknown as ListDetail[]
 
 /** Queue one unsettled response per call, and hand back the means to settle them in order. */
 function deferResponses() {

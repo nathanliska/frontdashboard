@@ -1,4 +1,4 @@
-import { CalendarPlus, Check, GripVertical, Pencil, Trash2, X } from 'lucide-react'
+import { CalendarPlus, GripVertical, Pencil, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ListItem } from '../../api/lists'
 import { dateKey, formatCalendarDay, startOfDay } from '../../utils/calendar/calendarUtils'
@@ -19,7 +19,7 @@ export function ListItemRow({
   onToggleChecked: (itemId: string, checked: boolean) => Promise<void>
   onRename: (itemId: string, text: string) => Promise<void>
   onSetDueDate: (itemId: string, dueDate: string | null) => Promise<void>
-  onDelete: (itemId: string) => Promise<void>
+  onDelete: (itemId: string) => void
   /** Absent, the row keeps the handle's footprint anyway, so every row's controls line up. */
   sortable?: SortableRow
   /** For a viewer: the same row with nothing that writes, and no actions column at its end. */
@@ -27,15 +27,11 @@ export function ListItemRow({
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(item.text)
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
   // Deliberately its own control rather than a field inside the text editor: the text input
   // submits on blur, so clicking a date picker nested in it would save and close the editor
   // before the date could be chosen.
   const [pickingDate, setPickingDate] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
-  const cancelDeleteRef = useRef<HTMLButtonElement>(null)
-  const menuTriggerRef = useRef<HTMLButtonElement>(null)
-  const wasConfirmingDelete = useRef(false)
 
   useEffect(() => {
     if (!editing) return
@@ -43,15 +39,7 @@ export function ListItemRow({
     inputRef.current?.select()
   }, [editing])
 
-  // Each side replaces the button that had focus, which would otherwise drop to the page body.
-  useEffect(() => {
-    if (confirmingDelete) cancelDeleteRef.current?.focus()
-    else if (wasConfirmingDelete.current) menuTriggerRef.current?.focus()
-    wasConfirmingDelete.current = confirmingDelete
-  }, [confirmingDelete])
-
   function startEditing() {
-    setConfirmingDelete(false)
     setDraft(item.text)
     setEditing(true)
   }
@@ -189,45 +177,19 @@ export function ListItemRow({
           <CalendarPlus size={14} />
         </button>
       )}
-      {readOnly ? null : confirmingDelete ? (
-        <>
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmingDelete(false)
-              void onDelete(item.id)
-            }}
-            className="flex h-11 items-center px-1.5 sm:h-8 text-zinc-600 hover:text-red-400"
-            aria-label="Confirm delete item"
-          >
-            <Check size={14} />
-          </button>
-          <button
-            ref={cancelDeleteRef}
-            type="button"
-            onClick={() => setConfirmingDelete(false)}
-            className="flex h-11 items-center px-1.5 sm:h-8 text-zinc-600 hover:text-zinc-300"
-            aria-label="Cancel delete item"
-          >
-            <X size={14} />
-          </button>
-        </>
-      ) : (
-        !editing && (
-          <OverflowMenu
-            triggerRef={menuTriggerRef}
-            label={`Actions for ${item.text}`}
-            items={[
-              { label: 'Edit item', icon: Pencil, onSelect: startEditing },
-              {
-                label: 'Delete item',
-                icon: Trash2,
-                tone: 'danger',
-                onSelect: () => setConfirmingDelete(true),
-              },
-            ]}
-          />
-        )
+      {!readOnly && !editing && (
+        <OverflowMenu
+          label={`Actions for ${item.text}`}
+          items={[
+            { label: 'Edit item', icon: Pencil, onSelect: startEditing },
+            {
+              label: 'Delete item',
+              icon: Trash2,
+              tone: 'danger',
+              onSelect: () => onDelete(item.id),
+            },
+          ]}
+        />
       )}
       {readOnly ? null : sortable ? (
         <button

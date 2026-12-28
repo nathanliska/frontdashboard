@@ -1,6 +1,6 @@
 import { ArrowLeft, ChevronDown, ChevronRight, ListChecks } from 'lucide-react'
 import type { ComponentProps } from 'react'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import type { ListItem } from '../api/lists'
 import { AddItemForm } from '../components/lists/AddItemForm'
@@ -52,6 +52,15 @@ export function ListDetailPage() {
   const dashboards = useDashboardStore((s) => s.summaries)
 
   const scrollRef = useRef<HTMLDivElement>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
+  // Where focus lands once a deleted row is gone, which takes the focused menu down with it.
+  const [focusAfterDelete, setFocusAfterDelete] = useState<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!focusAfterDelete) return
+    focusAfterDelete.focus()
+    setFocusAfterDelete(null)
+  }, [focusAfterDelete])
 
   const pileEnabled = usePileEnabled(listId)
   const pileExpanded = usePileExpanded(listId)
@@ -105,8 +114,15 @@ export function ListDetailPage() {
     await updateListName(listId, trimmedName)
   }
 
-  async function handleDeleteItem(itemId: string) {
-    await deleteListItem(listId, itemId)
+  function handleDeleteItem(itemId: string) {
+    const row = scrollRef.current?.querySelector(`[data-item-id="${itemId}"]`)
+    const neighbour = row?.nextElementSibling ?? row?.previousElementSibling
+    setFocusAfterDelete(
+      neighbour?.querySelector<HTMLElement>('button[aria-label^="Actions for"]') ??
+        pageRef.current?.querySelector<HTMLElement>('input[name="new-item"]') ??
+        null,
+    )
+    deleteListItem(listId, itemId)
   }
 
   async function handleRenameItem(itemId: string, text: string) {
@@ -159,7 +175,7 @@ export function ListDetailPage() {
 
   if (!detail) {
     return (
-      <div className="flex-1 flex items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/40">
+      <div className="flex-1 lg:flex-none lg:min-h-64 flex items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/40">
         {detailError ? (
           // Said rather than silently redirected: bouncing a stale bookmark to the index with no
           // explanation reads as the app ignoring the click.
@@ -192,7 +208,10 @@ export function ListDetailPage() {
   const viewOnly = activeDashboard?.can_edit === false
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-zinc-900 border border-zinc-800 rounded-lg overflow-hidden">
+    <div
+      ref={pageRef}
+      className="flex-1 lg:flex-none min-h-0 flex flex-col bg-zinc-900 border border-zinc-800 rounded-lg"
+    >
       <div className="px-3 sm:px-4 py-3 border-b border-zinc-800 flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
         <button
           type="button"

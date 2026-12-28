@@ -58,4 +58,22 @@ describe('toast store', () => {
     expect(vi.getTimerCount()).toBe(0)
     expect(useToastStore.getState().toasts).toHaveLength(0)
   })
+
+  it('runs onExpire when an action lapses, by timeout or by hand, but not when it is taken', () => {
+    const lapsed = vi.fn()
+    const taken = vi.fn()
+    toast.success('timed out', { label: 'Undo', onAction: taken, onExpire: lapsed })
+    toast.success('dismissed', { label: 'Undo', onAction: taken, onExpire: lapsed })
+    toast.success('undone', { label: 'Undo', onAction: taken, onExpire: lapsed })
+    const [, dismissed, undone] = useToastStore.getState().toasts
+
+    useToastStore.getState().dismiss(dismissed.id)
+    useToastStore.getState().takeAction(undone.id)
+    expect(lapsed).toHaveBeenCalledTimes(1)
+    expect(taken).toHaveBeenCalledTimes(1)
+
+    vi.runAllTimers()
+    expect(lapsed).toHaveBeenCalledTimes(2)
+    expect(taken).toHaveBeenCalledTimes(1)
+  })
 })

@@ -108,3 +108,32 @@ describe('ListSidebarRow rename validation', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
+
+describe('ListSidebarRow move to trash', () => {
+  it('confirms with labelled buttons that own their keys, and keeps focus on the way', () => {
+    const onDelete = vi.fn()
+    const onSelect = vi.fn()
+    render(
+      <ListSidebarRow
+        list={makeList({ name: 'Groceries' })}
+        selectedId={null}
+        canEdit
+        onSelect={onSelect}
+        onRename={vi.fn()}
+        onDelete={onDelete}
+      />,
+    )
+
+    fireEvent.click(screen.getByTitle('Move to trash'))
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    expect(cancel).toHaveFocus()
+    fireEvent.keyDown(cancel, { key: 'Enter' })
+    expect(onSelect).not.toHaveBeenCalled()
+    fireEvent.click(cancel)
+    expect(screen.getByTitle('Move to trash')).toHaveFocus()
+
+    fireEvent.click(screen.getByTitle('Move to trash'))
+    fireEvent.click(screen.getByRole('button', { name: 'Move to trash' }))
+    expect(onDelete).toHaveBeenCalledExactlyOnceWith('a')
+  })
+})

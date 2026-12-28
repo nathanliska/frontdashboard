@@ -2,6 +2,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ListDetail, ListSummary } from '../api/lists'
+import { toast } from '../stores/toast'
 import {
   deferred,
   makeListDetail,
@@ -52,6 +53,15 @@ beforeEach(() => {
   api.apiUpdateItem.mockResolvedValue(item)
 })
 
+// An item delete is sent when its Undo toast lapses, not when it is asked for.
+async function deleteAndLapse(listId: string, itemId: string): Promise<void> {
+  lists.__seedListDetailForTests(listId, makeListDetail({ id: listId, itemIds: [itemId] }))
+  lists.deleteListItem(listId, itemId)
+  vi.mocked(toast.success).mock.calls.at(-1)?.[1]?.onExpire?.()
+  await vi.waitFor(() => expect(api.apiDeleteItem).toHaveBeenCalledTimes(1))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 // Someone else's change starts a reload, which then answers before our own write is saved.
 const foreignChange = (listId: string) =>
   act(() =>
@@ -73,7 +83,7 @@ describe('our own list writes', () => {
     ['restore', () => lists.restoreList('list-1', 'dash-1')],
     ['item add', () => lists.addListItem('list-1', 'Milk')],
     ['item update', () => lists.updateListItem('list-1', 'item-1', { checked: true })],
-    ['item delete', () => lists.deleteListItem('list-1', 'item-1')],
+    ['item delete', () => deleteAndLapse('list-1', 'item-1')],
     ['item reorder', () => lists.reorderListItems('list-1', ['item-1'])],
     ['list reorder', () => lists.reorderLists('dash-1', ['list-1'])],
   ])('mark a batch still out as old after a %s, without another request', async (_, write) => {

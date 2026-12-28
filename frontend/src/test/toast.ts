@@ -1,6 +1,6 @@
 import { type Mock, vi } from 'vitest'
 
-type ToastMethod = 'error' | 'success' | 'info'
+type ToastMethod = 'error' | 'success' | 'info' | 'dismiss'
 
 /**
  * The toast store's imperative surface, stubbed.
@@ -19,6 +19,7 @@ export function toastMock(overrides: Partial<Record<ToastMethod, Mock>> = {}) {
       error: vi.fn(),
       success: vi.fn(),
       info: vi.fn(),
+      dismiss: vi.fn(),
       ...overrides,
     },
   }

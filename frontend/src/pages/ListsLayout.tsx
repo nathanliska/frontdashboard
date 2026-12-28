@@ -423,7 +423,7 @@ export function ListsLayout() {
         <div
           className={cn(
             'absolute inset-0 flex flex-col transition-transform duration-300 ease-in-out',
-            'lg:static lg:flex-1 lg:min-w-0 lg:translate-x-0 lg:pointer-events-auto',
+            'lg:static lg:flex-1 lg:min-w-0 lg:max-w-3xl lg:translate-x-0 lg:pointer-events-auto',
             listId ? 'translate-x-0' : 'translate-x-full pointer-events-none',
           )}
         >
@@ -432,7 +432,7 @@ export function ListsLayout() {
           ) : (
             !showTrash &&
             filteredLists.length > 0 && (
-              <div className="flex-1 min-h-64 flex items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/40">
+              <div className="min-h-64 flex items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900/40">
                 <p className="text-sm text-zinc-600">Select a list to view its items</p>
               </div>
             )
