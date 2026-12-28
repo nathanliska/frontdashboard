@@ -71,7 +71,7 @@ export function OccurrenceCard({
 
 function EventBadge({ children }: { children: ReactNode }) {
   return (
-    <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[10px] uppercase tracking-[0.16em] text-zinc-500">
+    <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[11px] uppercase tracking-[0.16em] text-zinc-500">
       {children}
     </span>
   )

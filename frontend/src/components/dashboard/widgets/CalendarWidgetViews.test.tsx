@@ -113,9 +113,9 @@ it('sizes a listed day to its events, at most four with "+N" for the rest', () =
 })
 
 it('keeps pills under the date while a cell has room for one', () => {
-  // Border, padding and the gap under the date (14px), a 16px pill, then the 9px date.
-  expect(monthCellIsOneLine(39)).toBe(false)
-  expect(monthCellIsOneLine(38)).toBe(true)
+  // Border, padding and the gap under the date (14px), a 16px pill, then the 11px date.
+  expect(monthCellIsOneLine(41)).toBe(false)
+  expect(monthCellIsOneLine(40)).toBe(true)
 })
 
 it('counts the tight grid gap when judging whether two weeks of cells can hold a pill', () => {
@@ -136,10 +136,10 @@ it('counts the tight grid gap when judging whether two weeks of cells can hold a
       />
     </MemoryRouter>
   )
-  // An 80px grid of two rows: 38px cells across a 4px gap fold, 39px cells across 2px do not.
-  stubResizeObserver({ width: 700, height: 80 })
+  // An 84px grid of two rows: 40px cells across a 4px gap fold, 41px cells across 2px do not.
+  stubResizeObserver({ width: 700, height: 84 })
   const { unmount } = render(month(false))
-  expect(screen.getByText('13')).toHaveClass('text-[9px]')
+  expect(screen.getByText('13')).toHaveClass('text-[11px]')
   expect(screen.getByRole('link', { name: /February 13/ })).not.toHaveClass('flex-col')
   unmount()
 
@@ -185,13 +185,13 @@ describe('the measured month grid', () => {
     expect(grid()).not.toHaveClass('invisible')
   })
 
-  it('derives the pill rows from the grid: 57px cells hold two under the date, 56px one', () => {
-    stubResizeObserver({ width: 700, height: 57 })
+  it('derives the pill rows from the grid: 59px cells hold two under the date, 58px one', () => {
+    stubResizeObserver({ width: 700, height: 59 })
     const { unmount } = render(month())
     expect(screen.getAllByText(/Event \d/)).toHaveLength(2)
     unmount()
 
-    stubResizeObserver({ width: 700, height: 56 })
+    stubResizeObserver({ width: 700, height: 58 })
     render(month())
     expect(screen.getAllByText(/Event \d/)).toHaveLength(1)
   })

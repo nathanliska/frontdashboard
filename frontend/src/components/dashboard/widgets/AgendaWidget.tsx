@@ -49,7 +49,7 @@ export function AgendaWidget({ dashboardId }: { dashboardId: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       <div className="shrink-0">
-        <p className="text-[10px] uppercase tracking-[0.18em] text-zinc-500">Today</p>
+        <p className="text-[11px] uppercase tracking-[0.18em] text-zinc-500">Today</p>
         <p className="text-sm font-medium text-zinc-100">
           {new Intl.DateTimeFormat(undefined, {
             weekday: 'long',
@@ -71,7 +71,7 @@ export function AgendaWidget({ dashboardId }: { dashboardId: string }) {
 
         {upcomingItems.length > 0 && (
           <>
-            <p className="pt-1 text-[10px] uppercase tracking-[0.18em] text-zinc-600">Upcoming</p>
+            <p className="pt-1 text-[11px] uppercase tracking-[0.18em] text-zinc-600">Upcoming</p>
             {upcomingItems.map((item) => (
               <AgendaRow key={item.id} item={item} />
             ))}

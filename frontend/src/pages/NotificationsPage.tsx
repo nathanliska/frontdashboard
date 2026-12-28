@@ -103,7 +103,7 @@ export function NotificationsPage() {
           >
             {t}
             {t === 'notifications' && unreadCount > 0 && (
-              <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-blue-500 text-white text-[9px] font-bold">
+              <span className="ml-1.5 px-1.5 py-0.5 rounded-full bg-blue-500 text-white text-[11px] font-bold">
                 {unreadCount}
               </span>
             )}

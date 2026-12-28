@@ -9,7 +9,7 @@ export function TypeBadge({ type }: { type: ListType }) {
   }
 
   return (
-    <span className={cn('px-1.5 py-0.5 rounded text-[10px] font-medium', colors[type])}>
+    <span className={cn('px-1.5 py-0.5 rounded text-[11px] font-medium', colors[type])}>
       {type}
     </span>
   )

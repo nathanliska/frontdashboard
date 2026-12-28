@@ -59,7 +59,7 @@ export function NotificationPanel({
           <div className="relative shrink-0">
             <Bell size={18} />
             {unreadCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 rounded-full bg-blue-500 text-white text-[9px] font-bold flex items-center justify-center px-0.5 leading-none">
+              <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 rounded-full bg-blue-500 text-white text-[11px] font-bold flex items-center justify-center px-1 leading-none">
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}

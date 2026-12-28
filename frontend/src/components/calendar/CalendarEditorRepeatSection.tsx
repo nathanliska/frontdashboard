@@ -100,7 +100,7 @@ export const CalendarEditorRepeatSection = memo(function CalendarEditorRepeatSec
                   aria-pressed={selected}
                   title={option.name}
                   className={cn(
-                    'inline-flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-semibold transition-colors',
+                    'inline-flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold transition-colors',
                     selected ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-500 hover:text-zinc-200',
                   )}
                 >

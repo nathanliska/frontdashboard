@@ -189,7 +189,7 @@ function UserMenu({
         title={accountTitle}
         className="relative z-50 flex items-center gap-3 mx-2 px-2.5 py-2 rounded-md text-sm text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200 transition-colors w-[calc(100%-16px)]"
       >
-        <div className="relative shrink-0 w-4.5 h-4.5 rounded-full bg-zinc-700 flex items-center justify-center text-zinc-300 text-[10px] font-semibold">
+        <div className="relative shrink-0 w-4.5 h-4.5 rounded-full bg-zinc-700 flex items-center justify-center text-zinc-300 text-[11px] font-semibold">
           {initial}
           <ConnectionDot className="-bottom-0.5 -right-0.5" />
         </div>

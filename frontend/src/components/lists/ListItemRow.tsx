@@ -157,7 +157,7 @@ export function ListItemRow({
           onClick={() => setPickingDate(true)}
           aria-label={readOnly ? `Due ${item.due_date}` : `Due ${item.due_date}. Change due date`}
           className={cn(
-            'my-2.5 sm:my-1 shrink-0 min-h-6 rounded px-1.5 py-0.5 text-[10px] tabular-nums transition-colors',
+            'my-2.5 sm:my-1 shrink-0 min-h-6 rounded px-1.5 py-0.5 text-[11px] tabular-nums transition-colors',
             // Overdue only matters while the item is outstanding — a checked item is done, and
             // colouring it red says it still needs attention.
             !item.checked && item.due_date < dateKey(startOfDay(new Date()))
