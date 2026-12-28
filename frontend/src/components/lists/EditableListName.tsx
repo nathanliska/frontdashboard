@@ -1,4 +1,4 @@
-import { Check, Pencil, X } from 'lucide-react'
+import { Pencil } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../utils/shared/cn'
 
@@ -98,18 +98,16 @@ export function EditableListName({
         <button
           type="button"
           onClick={() => void submitEdit()}
-          className="p-0.5 text-zinc-500 hover:text-zinc-100"
-          aria-label="Save list name"
+          className="rounded px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-800 hover:text-zinc-100"
         >
-          <Check size={14} />
+          Save
         </button>
         <button
           type="button"
           onClick={cancelEditing}
-          className="p-0.5 text-zinc-500 hover:text-zinc-300"
-          aria-label="Cancel editing list name"
+          className="rounded px-2 py-1 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
         >
-          <X size={14} />
+          Cancel
         </button>
       </>
     )

@@ -1,4 +1,4 @@
-import { Check, Home, LockKeyhole, Pencil, Trash2, X } from 'lucide-react'
+import { Home, LockKeyhole, Pencil, Trash2, X } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../api/http'
@@ -220,18 +220,16 @@ export function ProfilePage() {
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  aria-label="Save display name"
-                  className="p-0.5 text-zinc-500 transition-colors hover:text-zinc-100 disabled:opacity-50"
+                  className="rounded px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50"
                 >
-                  <Check size={14} />
+                  Save
                 </button>
                 <button
                   type="button"
                   onClick={cancelProfileEdit}
-                  aria-label="Cancel editing display name"
-                  className="p-0.5 text-zinc-500 transition-colors hover:text-zinc-300"
+                  className="rounded px-2 py-1 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
                 >
-                  <X size={14} />
+                  Cancel
                 </button>
               </div>
               <p
