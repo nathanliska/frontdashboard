@@ -5,7 +5,9 @@ import { ApiError } from '../api/http'
 import { EmailChangeRow } from '../components/auth/EmailChangeRow'
 import { SessionsPanel } from '../components/auth/SessionsPanel'
 import { PAGE_HEADER_RESERVE } from '../components/layout/pageHeaderReserve'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { FormField } from '../components/ui/FormField'
+import { RenameActions } from '../components/ui/RenameActions'
 import { SettingsRow } from '../components/ui/SettingsRow'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
@@ -185,12 +187,8 @@ export function ProfilePage() {
             onSubmit={(event) => void handleProfileSubmit(event)}
             className="grid gap-4 border-t border-zinc-800/80 px-5 py-4 sm:grid-cols-2"
           >
-            {/* Edits in place, like `EditableListName` and the list rows: the input replaces the
-                value inside the same cell, with Check/Cancel as inline icons. Full-size Save and
-                Cancel buttons had to live somewhere, and wherever they went they either shoved the
-                Email column out of alignment or added a row that resized the card on every edit.
-                Labelled locally rather than via `FormField` so the label matches the read view's
-                exactly — the aria wiring is the same either way . */}
+            {/* Edits in place, like the list renames, so the Email column never moves. Labelled
+                here rather than by `FormField` to match the read view's label exactly. */}
             <div className="space-y-1">
               <label htmlFor="display-name" className="text-xs text-zinc-500">
                 Display name
@@ -217,29 +215,9 @@ export function ProfilePage() {
                       : 'border-zinc-700 focus:border-zinc-500',
                   )}
                 />
-                <button
-                  type="submit"
-                  disabled={savingProfile}
-                  className="rounded px-2 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50"
-                >
-                  Save
-                </button>
-                <button
-                  type="button"
-                  onClick={cancelProfileEdit}
-                  className="rounded px-2 py-1 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
-                >
-                  Cancel
-                </button>
+                <RenameActions onCancel={cancelProfileEdit} saving={savingProfile} />
               </div>
-              <p
-                id="display-name-error"
-                role="alert"
-                className="text-xs text-red-400"
-                hidden={!profileError}
-              >
-                {profileError}
-              </p>
+              <ErrorMessage id="display-name-error">{profileError}</ErrorMessage>
             </div>
 
             <Field label="Email" value={currentUser.email} />

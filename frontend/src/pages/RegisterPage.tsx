@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AuthPitchLayout } from '../components/auth/AuthPitchLayout'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
@@ -82,11 +83,7 @@ export function RegisterPage() {
           </p>
         </div>
 
-        {error && (
-          <p role="alert" className="text-sm text-red-400">
-            {error}
-          </p>
-        )}
+        <ErrorMessage size="sm">{error}</ErrorMessage>
 
         <button
           type="submit"

@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
 import { apiRequestPasswordReset } from '../api/auth'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 
@@ -50,11 +51,7 @@ export function ForgotPasswordPage() {
             />
           </div>
 
-          {error && (
-            <p role="alert" className="text-sm text-red-400">
-              {error}
-            </p>
-          )}
+          <ErrorMessage size="sm">{error}</ErrorMessage>
           {message && <p className="text-sm text-emerald-400">{message}</p>}
 
           <button

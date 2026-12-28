@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ApiError } from '../api/http'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
@@ -53,11 +54,9 @@ export function ConfirmEmailChangePage() {
             : 'This makes the address this link was sent to the one you sign in with.'}
         </p>
 
-        {error && (
-          <p className="mb-4 text-sm text-red-400" role="alert">
-            {error}
-          </p>
-        )}
+        <ErrorMessage size="sm" className="mb-4">
+          {error}
+        </ErrorMessage>
 
         {token && state !== 'done' && (
           <button

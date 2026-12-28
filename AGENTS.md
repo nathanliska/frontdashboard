@@ -259,8 +259,9 @@ nothing (`empty_parameter_set_mark = "fail_at_collect"`), router sources are enu
   timeout or network rejection.
 - `apiFetch` is the only network entry for `/api`; every success body goes through
   `parseJson(res, Schema)`. Retries are GET-only, for echo suppression rather than idempotency.
-- Validate forms through `ui/FormField` (or the same aria wiring inline), never a toast. Modals go
-  through `ui/Dialog`; row actions through `ui/OverflowMenu`.
+- Validate forms through `ui/FormField`, or `ui/ErrorMessage` tied to the field, never a toast.
+  Modals go through `ui/Dialog`, row actions through `ui/OverflowMenu`, and a rename in place
+  through `useInlineRename`.
 - Anything a module schedules must be cancellable and cancelled in `test/setup.ts` — a worker is
   reused across files, so an uncleared timer keeps its store alive for the rest of the run.
 

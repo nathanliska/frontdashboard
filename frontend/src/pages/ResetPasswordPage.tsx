@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { apiCheckPasswordResetToken, apiConfirmPasswordReset } from '../api/auth'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { usePageTitle } from '../hooks/usePageTitle'
 import { ROUTES } from '../routes'
 import { useAuthStore } from '../stores/auth'
@@ -78,11 +79,11 @@ export function ResetPasswordPage() {
           <p className="text-center text-sm text-zinc-500">Checking this link…</p>
         ) : tokenState === 'invalid' ? (
           <div className="space-y-4 text-center">
-            <p className="text-sm text-red-400">
+            <ErrorMessage size="sm">
               {token
                 ? 'This reset link has expired, has already been used, or is not valid.'
                 : 'This reset link is incomplete.'}
-            </p>
+            </ErrorMessage>
             <Link
               to={ROUTES.forgotPassword}
               className="inline-block rounded-md bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-900 transition-colors hover:bg-white"
@@ -130,11 +131,7 @@ export function ResetPasswordPage() {
               />
             </div>
 
-            {error && (
-              <p role="alert" className="text-sm text-red-400">
-                {error}
-              </p>
-            )}
+            <ErrorMessage size="sm">{error}</ErrorMessage>
 
             <button
               type="submit"
