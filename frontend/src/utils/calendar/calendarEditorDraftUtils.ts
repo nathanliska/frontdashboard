@@ -21,13 +21,13 @@ export type CalendarEditorDraft = {
 }
 
 export const WEEKDAY_PICKER_OPTIONS = [
-  { label: 'S', name: 'Sun', value: 6 },
-  { label: 'M', name: 'Mon', value: 0 },
-  { label: 'T', name: 'Tue', value: 1 },
-  { label: 'W', name: 'Wed', value: 2 },
-  { label: 'R', name: 'Thu', value: 3 },
-  { label: 'F', name: 'Fri', value: 4 },
-  { label: 'S', name: 'Sat', value: 5 },
+  { label: 'Su', name: 'Sun', long: 'Sunday', value: 6 },
+  { label: 'Mo', name: 'Mon', long: 'Monday', value: 0 },
+  { label: 'Tu', name: 'Tue', long: 'Tuesday', value: 1 },
+  { label: 'We', name: 'Wed', long: 'Wednesday', value: 2 },
+  { label: 'Th', name: 'Thu', long: 'Thursday', value: 3 },
+  { label: 'Fr', name: 'Fri', long: 'Friday', value: 4 },
+  { label: 'Sa', name: 'Sat', long: 'Saturday', value: 5 },
 ] as const
 
 export function createDefaultCalendarEditorDraft(baseDate?: Date): CalendarEditorDraft {
@@ -162,11 +162,27 @@ export function repeatUnitLabel(mode: RecurrenceMode, interval: number): string 
   }
 }
 
-export function formatWeeklySelection(weekdays: number[]): string {
-  const selected = WEEKDAY_PICKER_OPTIONS.filter((option) => weekdays.includes(option.value)).map(
-    (option) => option.name,
+/** A repeat rule in plain words: "Every other Monday and Thursday until Jan 1, 2027". */
+export function formatRecurrenceSummary(
+  mode: RecurrenceMode,
+  interval: number,
+  weekdays: number[],
+  endsOn: string,
+): string {
+  if (mode === 'none') return ''
+  const unit = repeatUnitLabel(mode, interval === 2 ? 1 : interval)
+  const days = new Intl.ListFormat('en', { type: 'conjunction' }).format(
+    mode === 'weekly'
+      ? WEEKDAY_PICKER_OPTIONS.filter((option) => weekdays.includes(option.value)).map(
+          (option) => option.long,
+        )
+      : [],
   )
-  return selected.length > 0 ? selected.join(', ') : 'the selected day'
+  const every = interval === 1 ? 'Every' : interval === 2 ? 'Every other' : `Every ${interval}`
+  // "Every other Monday" reads naturally; "Every 3 Mondays" does not, so a larger gap names weeks.
+  const cadence =
+    days && interval <= 2 ? `${every} ${days}` : `${every} ${unit}${days ? ` on ${days}` : ''}`
+  return endsOn ? `${cadence} until ${formatEndDateLabel(endsOn)}` : cadence
 }
 
 function getInitialWeeklySelection(startsAt: string, recurrence: RecurrenceRule | null): number[] {
@@ -311,7 +327,7 @@ function getLocalInputWeekday(value: string): number | null {
   return toMondayWeekday(date.getDay())
 }
 
-export function formatEndDateLabel(value: string): string {
+function formatEndDateLabel(value: string): string {
   return new Intl.DateTimeFormat(undefined, {
     month: 'short',
     day: 'numeric',

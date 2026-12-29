@@ -35,9 +35,11 @@ function renderEditor(draft: CalendarEditorDraft = makeDraft(), mode: 'create' |
   return {
     onSubmit,
     endTime: () => (screen.getByLabelText('End time') as HTMLInputElement).value,
-    duration: () => (screen.getByLabelText('Duration value') as HTMLInputElement).value,
-    unit: () => screen.getByLabelText('Duration unit') as HTMLSelectElement,
-    field: () => screen.getByLabelText('Duration value') as HTMLInputElement,
+    submitted: async () => {
+      fireEvent.submit(screen.getByLabelText('Event title').closest('form') as HTMLFormElement)
+      await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      return onSubmit.mock.calls[0][0] as CalendarEditorDraft
+    },
   }
 }
 
@@ -50,7 +52,7 @@ describe('opening the editor', () => {
       matches: coarse && query === '(pointer: coarse)',
     }))
 
-  it('puts the caret in the title rather than on Cancel', () => {
+  it('puts the caret in the title rather than on the close button', () => {
     renderEditor()
 
     expect(document.activeElement).toBe(screen.getByLabelText('Event title'))
@@ -71,13 +73,142 @@ describe('opening the editor', () => {
 describe('schedule error', () => {
   it('ties the error to the end field and announces it', () => {
     const { endTime } = renderEditor()
-    fireEvent.change(screen.getByLabelText('End time'), { target: { value: '2026-08-05T08:00' } })
+    fireEvent.change(screen.getByLabelText('End time'), { target: { value: '08:00' } })
 
-    expect(endTime()).toBe('2026-08-05T08:00')
+    expect(endTime()).toBe('08:00')
     expect(screen.getByLabelText('End time')).toHaveAccessibleDescription(
       'End time must be after the start time.',
     )
     expect(screen.getByRole('alert')).toHaveTextContent('End time must be after the start time.')
+  })
+})
+
+describe('date and times', () => {
+  it('carries the duration when the start moves, and changes it when the end does', async () => {
+    const editor = renderEditor()
+    expect(screen.getByText('1 hr 30 min')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '13:00' } })
+    expect(editor.endTime()).toBe('14:30')
+    fireEvent.change(screen.getByLabelText('End time'), { target: { value: '15:00' } })
+
+    expect(await editor.submitted()).toMatchObject({
+      startsAt: '2026-08-05T13:00',
+      endsAt: '2026-08-05T15:00',
+    })
+  })
+
+  it('shows the end date of an event that ends on another day, and keeps it', async () => {
+    const editor = renderEditor(makeDraft({ endsAt: '2026-08-06T01:00' }))
+
+    expect(screen.getByLabelText('End date')).toHaveValue('2026-08-06')
+    expect(screen.queryByRole('button', { name: '+ End date' })).toBeNull()
+    expect(await editor.submitted()).toMatchObject({ endsAt: '2026-08-06T01:00' })
+
+    // Edited back to the start day, the field stays rather than vanishing from under the caret.
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-08-05' } })
+    expect(screen.getByLabelText('End date')).toBeInTheDocument()
+  })
+
+  it('adds an end date on request, so a timed event can run past midnight', async () => {
+    const editor = renderEditor()
+    expect(screen.queryByLabelText('End date')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '+ End date' }))
+    // The link unmounts as it is used, so focus moves to the field rather than to the page.
+    expect(document.activeElement).toBe(screen.getByLabelText('End date'))
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-08-06' } })
+    fireEvent.change(screen.getByLabelText('End time'), { target: { value: '01:00' } })
+
+    expect(await editor.submitted()).toMatchObject({ endsAt: '2026-08-06T01:00' })
+  })
+
+  it('keeps the start time focused when moving it splits the times into Start and End rows', () => {
+    renderEditor(makeDraft({ startsAt: '2026-08-05T22:00', endsAt: '2026-08-05T23:30' }))
+    screen.getByLabelText('Start time').focus()
+
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '23:00' } })
+
+    expect(screen.getByLabelText('End date')).toHaveValue('2026-08-06')
+    expect(document.activeElement).toBe(screen.getByLabelText('Start time'))
+  })
+
+  it('keeps All day focused as toggling it moves the switch between layouts', () => {
+    renderEditor(makeDraft({ endsAt: '2026-08-06T01:00' }))
+    screen.getByLabelText('All day').focus()
+
+    fireEvent.click(screen.getByLabelText('All day'))
+
+    expect(document.activeElement).toBe(screen.getByLabelText('All day'))
+  })
+})
+
+describe('repeat', () => {
+  it('picks the weekly cadence from one menu, starting on the event weekday', async () => {
+    const editor = renderEditor()
+
+    fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'weekly' } })
+
+    // 5 August 2026 is a Wednesday.
+    expect(screen.getByRole('button', { name: 'Wed' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Thu' })).toHaveTextContent('Th')
+    expect(await editor.submitted()).toMatchObject({
+      recurrenceMode: 'weekly',
+      recurrenceWeekdays: [2],
+    })
+  })
+
+  it('spells the schedule out only where the controls do not already read as it', () => {
+    renderEditor(makeDraft({ recurrenceMode: 'daily', recurrenceInterval: '2' }))
+    expect(screen.queryByText('Every other day')).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'weekly' } })
+
+    expect(screen.getByText('Every other Wednesday')).toBeInTheDocument()
+  })
+
+  it('takes the weekday from the start date even while the start time is cleared', async () => {
+    const editor = renderEditor()
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '' } })
+
+    fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'weekly' } })
+
+    expect(screen.getByRole('button', { name: 'Wed' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '09:00' } })
+    expect(await editor.submitted()).toMatchObject({ recurrenceWeekdays: [2] })
+  })
+
+  it('lets the interval be cleared to retype, and holds it to the API ceiling', () => {
+    renderEditor(makeDraft({ recurrenceMode: 'daily' }))
+    const interval = screen.getByLabelText('Repeat interval')
+
+    fireEvent.change(interval, { target: { value: '' } })
+    expect(interval).toHaveValue(null)
+    fireEvent.change(interval, { target: { value: '367' } })
+    expect(interval).toHaveValue(366)
+  })
+
+  it('drops the end date when the repeat is set to never end', async () => {
+    const editor = renderEditor(
+      makeDraft({ recurrenceMode: 'daily', recurrenceEndsOn: '2026-09-01' }),
+    )
+
+    fireEvent.change(screen.getByLabelText('Ends'), { target: { value: 'never' } })
+
+    expect(screen.queryByLabelText('Recurrence end date')).toBeNull()
+    expect(await editor.submitted()).toMatchObject({ recurrenceEndsOn: '' })
+  })
+})
+
+describe('location and notes', () => {
+  it('opens a field the event already fills, and focuses one revealed on request', () => {
+    renderEditor(makeDraft({ eventLocation: 'Kitchen' }))
+    expect(screen.getByLabelText('Location')).toHaveValue('Kitchen')
+    expect(screen.queryByLabelText('Notes')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Notes' }))
+
+    expect(document.activeElement).toBe(screen.getByLabelText('Notes'))
   })
 })
 
@@ -95,122 +226,6 @@ describe('repeat end date', () => {
 
     fireEvent.change(field, { target: { value: '2026-08-05' } })
     expect(field).not.toHaveAttribute('aria-invalid')
-  })
-})
-
-// Every assertion here is on the end time rather than on the duration reading correctly: the
-// duration is derived from it either way, so a display-only assertion passes against the bug.
-describe('duration unit', () => {
-  it('changes how the duration reads without changing the event', () => {
-    const editor = renderEditor()
-    expect(editor.duration()).toBe('90')
-
-    fireEvent.change(editor.unit(), { target: { value: 'hours' } })
-
-    expect(editor.endTime()).toBe('2026-08-05T10:30')
-    expect(editor.duration()).toBe('1.5')
-  })
-
-  it('leaves the event alone through a round trip back to the original unit', () => {
-    const editor = renderEditor()
-
-    fireEvent.change(editor.unit(), { target: { value: 'days' } })
-    fireEvent.change(editor.unit(), { target: { value: 'minutes' } })
-
-    expect(editor.endTime()).toBe('2026-08-05T10:30')
-    expect(editor.duration()).toBe('90')
-  })
-
-  it('submits the unedited end time after a unit change', async () => {
-    const editor = renderEditor()
-
-    fireEvent.change(editor.unit(), { target: { value: 'hours' } })
-    fireEvent.submit(screen.getByLabelText('Event title').closest('form') as HTMLFormElement)
-
-    expect(editor.onSubmit).toHaveBeenCalledTimes(1)
-    expect(editor.onSubmit.mock.calls[0][0]).toMatchObject({ endsAt: '2026-08-05T10:30' })
-  })
-})
-
-describe('duration value', () => {
-  // Typed one key at a time, because the field is controlled: what the previous keystroke left in
-  // the DOM is what the next one appends to.
-  function type(field: () => HTMLInputElement, text: string) {
-    for (const character of text) {
-      fireEvent.change(field(), { target: { value: field().value + character } })
-    }
-  }
-
-  it('keeps a decimal point long enough to finish typing through it', () => {
-    const editor = renderEditor()
-    fireEvent.change(editor.unit(), { target: { value: 'hours' } })
-
-    fireEvent.change(editor.field(), { target: { value: '' } })
-    type(editor.field, '1.5')
-
-    expect(editor.duration()).toBe('1.5')
-    expect(editor.endTime()).toBe('2026-08-05T10:30')
-  })
-
-  it('goes empty while the field is being cleared instead of snapping back', () => {
-    const editor = renderEditor()
-
-    fireEvent.change(editor.field(), { target: { value: '' } })
-
-    expect(editor.duration()).toBe('')
-    expect(editor.endTime()).toBe('2026-08-05T10:30')
-  })
-
-  it('restores what the event actually is when an unfinished value is left behind', () => {
-    const editor = renderEditor()
-
-    fireEvent.change(editor.field(), { target: { value: '' } })
-    fireEvent.blur(editor.field())
-
-    expect(editor.duration()).toBe('90')
-    expect(editor.endTime()).toBe('2026-08-05T10:30')
-  })
-
-  it('applies a whole value as it is typed', () => {
-    const editor = renderEditor()
-
-    fireEvent.change(editor.field(), { target: { value: '45' } })
-
-    expect(editor.endTime()).toBe('2026-08-05T09:45')
-  })
-
-  it('does not carry a half-typed value back across the all-day toggle', () => {
-    const editor = renderEditor()
-    fireEvent.change(editor.field(), { target: { value: 'nonsense' } })
-
-    // Going all-day unmounts the control, so the blur that would normally tidy up never happens.
-    fireEvent.click(screen.getByRole('checkbox', { name: 'All day' }))
-    expect(screen.queryByLabelText('Duration value')).toBeNull()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'All day' }))
-
-    expect(editor.duration()).toBe('90')
-  })
-})
-
-describe('duration stepper', () => {
-  it('steps from the event rather than from the rounded value on screen', () => {
-    const editor = renderEditor()
-    fireEvent.change(editor.unit(), { target: { value: 'days' } })
-    expect(editor.duration()).toBe('0.06')
-
-    fireEvent.click(screen.getByLabelText('Increase duration'))
-
-    // 90 minutes plus a quarter day, not 0.06 days plus one.
-    expect(editor.endTime()).toBe('2026-08-05T16:30')
-  })
-
-  it('discards a half-typed value rather than stepping from it', () => {
-    const editor = renderEditor()
-
-    fireEvent.change(editor.field(), { target: { value: '' } })
-    fireEvent.click(screen.getByLabelText('Increase duration'))
-
-    expect(editor.endTime()).toBe('2026-08-05T10:45')
   })
 })
 

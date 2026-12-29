@@ -24,13 +24,10 @@ export function CalendarEditorDialog({
       hideHeader
       placement="sheet"
       contentClassName="flex flex-col"
-      maxWidth="sm:max-w-4xl"
+      maxWidth="sm:max-w-lg"
     >
-      <div className="flex shrink-0 justify-center pb-1 pt-3 sm:hidden">
-        <div className="h-1 w-12 rounded-full bg-zinc-600" />
-      </div>
-      {/* The panel caps its own height; the scroll area takes what is left under the handle. A cap of
-          its own would push its last rows, Create among them, under the panel's edge. */}
+      {/* The panel caps its own height and the scroll area fills it. A cap of its own would push its
+          last rows, Create among them, under the panel's edge. */}
       <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
     </Dialog>
   )

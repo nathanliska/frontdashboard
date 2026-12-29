@@ -7,6 +7,7 @@ import {
   createCalendarEditorDraftFromEvent,
   daysBetweenDateValues,
   exclusiveAllDayEnd,
+  formatRecurrenceSummary,
   inclusiveAllDayEndDate,
   shiftDateValue,
   syncCreateDraftToSelectedDate,
@@ -192,6 +193,18 @@ describe('buildEventUpdateFromDraft', () => {
     const body = buildEventUpdateFromDraft(draft({ eventLocation: '   ' }), draft(), 'UTC')
 
     expect(body.location).toBeNull()
+  })
+})
+
+describe('formatRecurrenceSummary', () => {
+  it('says the rule in words rather than echoing the controls', () => {
+    expect(formatRecurrenceSummary('weekly', 1, [0, 3], '')).toBe('Every Monday and Thursday')
+    expect(formatRecurrenceSummary('weekly', 2, [0, 3], '')).toBe('Every other Monday and Thursday')
+    expect(formatRecurrenceSummary('weekly', 3, [0], '')).toBe('Every 3 weeks on Monday')
+    expect(formatRecurrenceSummary('daily', 2, [], '')).toBe('Every other day')
+    expect(formatRecurrenceSummary('monthly', 1, [], '2027-01-01')).toBe(
+      'Every month until Jan 1, 2027',
+    )
   })
 })
 

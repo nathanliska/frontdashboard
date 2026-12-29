@@ -1,22 +1,31 @@
-import { Minus, Plus } from 'lucide-react'
-import { memo } from 'react'
+import { memo, useState } from 'react'
 import {
   type RecurrenceMode,
+  repeatUnitLabel,
   WEEKDAY_PICKER_OPTIONS,
 } from '../../utils/calendar/calendarEditorDraftUtils'
 import { cn } from '../../utils/shared/cn'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { EDITOR_LABEL_CLASS, EDITOR_LABEL_INDENT, editorInputClass } from './calendarEditorStyles'
 
-type RepeatCadenceMode = Exclude<RecurrenceMode, 'none'>
-
-const REPEAT_CADENCE_OPTIONS: ReadonlyArray<{
-  mode: RepeatCadenceMode
-  label: string
-}> = [
-  { mode: 'daily', label: 'Day' },
-  { mode: 'weekly', label: 'Week' },
-  { mode: 'monthly', label: 'Month' },
-  { mode: 'yearly', label: 'Year' },
+const REPEAT_OPTIONS: ReadonlyArray<{ mode: RecurrenceMode; label: string }> = [
+  { mode: 'none', label: "Doesn't repeat" },
+  { mode: 'daily', label: 'Daily' },
+  { mode: 'weekly', label: 'Weekly' },
+  { mode: 'monthly', label: 'Monthly' },
+  { mode: 'yearly', label: 'Yearly' },
 ]
+
+// Once repeating, the menu reads as the unit of "Every [n] ___", so it names units instead.
+function optionLabel(mode: RecurrenceMode, repeating: boolean, interval: number, label: string) {
+  return repeating && mode !== 'none' ? repeatUnitLabel(mode, interval) : label
+}
+
+// A row's controls wrap within their own column, so a second line starts under the first control
+// rather than under the label.
+const CONTROLS_CLASS = 'flex min-w-0 flex-wrap items-center gap-2'
+// Held to the first line's height, so the label stays beside the first control when the rest wraps.
+const ROW_LABEL_CLASS = cn(EDITOR_LABEL_CLASS, 'flex h-9 items-center')
 
 export const CalendarEditorRepeatSection = memo(function CalendarEditorRepeatSection({
   recurrenceMode,
@@ -26,86 +35,87 @@ export const CalendarEditorRepeatSection = memo(function CalendarEditorRepeatSec
   recurrenceEndError,
   recurrenceWeekdays,
   recurrenceSummary,
-  onAdjustRecurrenceInterval,
   onRecurrenceIntervalChange,
   onRecurrenceModeChange,
   onRecurrenceEndsOnChange,
   onToggleRecurrenceWeekday,
 }: {
-  recurrenceMode: RepeatCadenceMode
+  recurrenceMode: RecurrenceMode
   recurrenceInterval: string
   recurrenceEndsOn: string
   recurrenceEndsOnMin: string
   recurrenceEndError: string | null
   recurrenceWeekdays: number[]
   recurrenceSummary: string
-  onAdjustRecurrenceInterval: (delta: number) => void
   onRecurrenceIntervalChange: (value: string) => void
-  onRecurrenceModeChange: (value: RepeatCadenceMode) => void
+  onRecurrenceModeChange: (value: RecurrenceMode) => void
   onRecurrenceEndsOnChange: (value: string) => void
   onToggleRecurrenceWeekday: (weekday: number) => void
 }) {
+  // Held apart from the date because "On date" with no date picked yet is a real state: the field
+  // shows, empty and required, rather than the choice snapping back to Never.
+  const [endsOnDate, setEndsOnDate] = useState(Boolean(recurrenceEndsOn))
+  const isRepeating = recurrenceMode !== 'none'
+  const interval = Math.max(Number(recurrenceInterval) || 1, 1)
+
   return (
-    <div className="grid gap-1.5">
-      {/* Every N [cadence] + weekday picker */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex h-9 items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5">
-          <span className="text-xs text-zinc-500">Every</span>
-          <div className="flex items-center rounded-md border border-zinc-800/60">
-            <button
-              type="button"
-              onClick={() => onAdjustRecurrenceInterval(-1)}
-              className="flex h-7 w-6 items-center justify-center text-zinc-400 transition-colors hover:text-zinc-100"
-              aria-label="Decrease repeat interval"
-            >
-              <Minus size={11} />
-            </button>
-            <input
-              type="text"
-              inputMode="numeric"
-              value={recurrenceInterval}
-              onChange={(event) => onRecurrenceIntervalChange(event.target.value)}
-              className="h-7 w-8 border-x border-zinc-800 bg-transparent text-center text-sm text-zinc-100 focus:outline-none"
-              aria-label="Repeat interval"
-            />
-            <button
-              type="button"
-              onClick={() => onAdjustRecurrenceInterval(1)}
-              className="flex h-7 w-6 items-center justify-center text-zinc-400 transition-colors hover:text-zinc-100"
-              aria-label="Increase repeat interval"
-            >
-              <Plus size={11} />
-            </button>
-          </div>
+    <div className="grid gap-2">
+      <div className="flex items-start gap-2">
+        <label htmlFor="event-repeat" className={ROW_LABEL_CLASS}>
+          Repeat
+        </label>
+        <div className={CONTROLS_CLASS}>
+          {/* Before the menu, not after it, so the menu keeps its element and focus as this appears. */}
+          {isRepeating && (
+            <span className="flex items-center gap-2">
+              <span className="text-xs text-zinc-500">Every</span>
+              <input
+                type="number"
+                min={1}
+                inputMode="numeric"
+                value={recurrenceInterval}
+                onChange={(event) => onRecurrenceIntervalChange(event.target.value)}
+                aria-label="Repeat interval"
+                className={cn(editorInputClass(), 'w-16 text-center')}
+              />
+            </span>
+          )}
           <select
+            id="event-repeat"
             value={recurrenceMode}
-            onChange={(event) => onRecurrenceModeChange(event.target.value as RepeatCadenceMode)}
-            className="h-7 rounded-md border border-zinc-800/60 bg-zinc-950 px-1.5 text-sm text-zinc-100 focus:outline-none"
-            aria-label="Repeat cadence"
+            onChange={(event) => onRecurrenceModeChange(event.target.value as RecurrenceMode)}
+            className={editorInputClass()}
           >
-            {REPEAT_CADENCE_OPTIONS.map((option) => (
+            {REPEAT_OPTIONS.map((option) => (
               <option key={option.mode} value={option.mode}>
-                {option.label}
+                {optionLabel(option.mode, isRepeating, interval, option.label)}
               </option>
             ))}
           </select>
         </div>
+      </div>
 
-        {/* Weekday picker — weekly only */}
-        {recurrenceMode === 'weekly' && (
-          <div className="flex h-9 items-center gap-0.5 rounded-xl border border-zinc-800 bg-zinc-950 px-2">
+      {recurrenceMode === 'weekly' && (
+        <fieldset className="flex min-w-0 items-center gap-2">
+          <legend className="sr-only">Repeat on</legend>
+          <span aria-hidden="true" className={EDITOR_LABEL_CLASS}>
+            On
+          </span>
+          <div className="flex gap-1">
             {WEEKDAY_PICKER_OPTIONS.map((option) => {
               const selected = recurrenceWeekdays.includes(option.value)
               return (
                 <button
-                  key={`${option.name}-${option.value}`}
+                  key={option.name}
                   type="button"
                   onClick={() => onToggleRecurrenceWeekday(option.value)}
                   aria-pressed={selected}
-                  title={option.name}
+                  aria-label={option.name}
                   className={cn(
-                    'inline-flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-semibold transition-colors',
-                    selected ? 'bg-zinc-100 text-zinc-950' : 'text-zinc-500 hover:text-zinc-200',
+                    'inline-flex size-8 items-center justify-center rounded-lg border text-xs font-semibold transition-colors',
+                    selected
+                      ? 'border-zinc-100 bg-zinc-100 text-zinc-950'
+                      : 'border-zinc-800 text-zinc-500 hover:border-zinc-700 hover:text-zinc-200',
                   )}
                 >
                   {option.label}
@@ -113,35 +123,55 @@ export const CalendarEditorRepeatSection = memo(function CalendarEditorRepeatSec
               )
             })}
           </div>
-        )}
-      </div>
-
-      {/* Until — always on its own row so the date input never overflows */}
-      <div className="flex items-center gap-2">
-        <span className="shrink-0 text-xs text-zinc-500">until</span>
-        <input
-          type="date"
-          value={recurrenceEndsOn}
-          min={recurrenceEndsOnMin}
-          onChange={(event) => onRecurrenceEndsOnChange(event.target.value)}
-          aria-label="Recurrence end date"
-          aria-invalid={recurrenceEndError ? true : undefined}
-          aria-describedby={recurrenceEndError ? 'recurrence-end-error' : undefined}
-          className={cn(
-            'h-9 min-w-0 flex-1 rounded-xl border bg-zinc-950 px-3 text-sm text-zinc-100 focus:outline-none',
-            recurrenceEndError
-              ? 'border-rose-500/40 focus:border-rose-400'
-              : 'border-zinc-800 focus:border-zinc-700',
-          )}
-        />
-      </div>
-      {recurrenceEndError && (
-        <p id="recurrence-end-error" role="alert" className="px-0.5 text-xs text-rose-300">
-          {recurrenceEndError}
-        </p>
+        </fieldset>
       )}
 
-      <p className="px-0.5 text-xs text-zinc-500">{recurrenceSummary}</p>
+      {isRepeating && (
+        <>
+          <div className="flex items-start gap-2">
+            <label htmlFor="event-repeat-ends" className={ROW_LABEL_CLASS}>
+              Ends
+            </label>
+            <div className={CONTROLS_CLASS}>
+              <select
+                id="event-repeat-ends"
+                value={endsOnDate ? 'date' : 'never'}
+                onChange={(event) => {
+                  const onDate = event.target.value === 'date'
+                  setEndsOnDate(onDate)
+                  if (!onDate) onRecurrenceEndsOnChange('')
+                }}
+                className={editorInputClass()}
+              >
+                <option value="never">Never</option>
+                <option value="date">On date</option>
+              </select>
+              {endsOnDate && (
+                <input
+                  type="date"
+                  value={recurrenceEndsOn}
+                  min={recurrenceEndsOnMin}
+                  onChange={(event) => onRecurrenceEndsOnChange(event.target.value)}
+                  aria-label="Recurrence end date"
+                  aria-invalid={recurrenceEndError ? true : undefined}
+                  aria-describedby={recurrenceEndError ? 'recurrence-end-error' : undefined}
+                  required
+                  className={cn(
+                    editorInputClass(Boolean(recurrenceEndError)),
+                    'min-w-0 appearance-none',
+                  )}
+                />
+              )}
+            </div>
+          </div>
+          <ErrorMessage id="recurrence-end-error" className={EDITOR_LABEL_INDENT}>
+            {recurrenceEndError}
+          </ErrorMessage>
+          {recurrenceSummary && (
+            <p className={cn(EDITOR_LABEL_INDENT, 'text-xs text-zinc-500')}>{recurrenceSummary}</p>
+          )}
+        </>
+      )}
     </div>
   )
 })
