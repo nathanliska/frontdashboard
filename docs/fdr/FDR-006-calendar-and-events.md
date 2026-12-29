@@ -87,8 +87,9 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
   events and on every expanded occurrence. A member who later loses dashboard access stays named
   on the event, and later edits may keep them — only newcomers are membership-checked. They show
   as toggle-chips in the editor, colored initial-dots on cards and agenda rows, and bare micro-dots
-  on month pills wide enough to keep them; a color is hashed from the user id, so there is nothing
-  to configure.
+  on month and week pills — up to three, stacked where the pill is narrow, so a phone shows them
+  too. A small month widget whose cells fold to one line has no room and shows none. A color is
+  hashed from the user id, so there is nothing to configure.
 
 ## Design Decisions
 

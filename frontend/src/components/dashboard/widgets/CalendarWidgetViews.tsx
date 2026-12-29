@@ -249,7 +249,13 @@ export const MonthCalendarWidget = memo(function MonthCalendarWidget({
           const inMonth = day.getMonth() === monthDate.getMonth()
           const isToday = dateKey(day) === dateKey(new Date())
           const dayNumber = (
-            <CalendarDayNumber value={formatDayNumber(day)} isToday={isToday} dimmed={!inMonth} />
+            <CalendarDayNumber
+              value={formatDayNumber(day)}
+              isToday={isToday}
+              dimmed={!inMonth}
+              // A one-line row can be shorter than the badge, which then shrinks to fit it.
+              className={oneLine ? 'max-h-full' : undefined}
+            />
           )
 
           return (
@@ -268,7 +274,7 @@ export const MonthCalendarWidget = memo(function MonthCalendarWidget({
             >
               {oneLine ? (
                 <>
-                  <div className="flex shrink-0">{dayNumber}</div>
+                  <div className="flex shrink-0 items-center self-stretch">{dayNumber}</div>
                   <div className="@container flex min-w-0 flex-1 items-center gap-0.5">
                     {dayOccurrences[0] && (
                       <>
