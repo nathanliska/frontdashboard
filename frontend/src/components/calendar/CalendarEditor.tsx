@@ -23,6 +23,7 @@ import { cn } from '../../utils/shared/cn'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { CalendarEditorParticipantsSection } from './CalendarEditorParticipantsSection'
 import { CalendarEditorRepeatSection } from './CalendarEditorRepeatSection'
+import { CalendarEditorTagSection } from './CalendarEditorTagSection'
 import { EDITOR_LABEL_CLASS, EDITOR_LABEL_INDENT, editorInputClass } from './calendarEditorStyles'
 
 export const CalendarEditor = memo(function CalendarEditor({
@@ -46,6 +47,7 @@ export const CalendarEditor = memo(function CalendarEditor({
 }) {
   const [title, setTitle] = useState(initialDraft.title)
   const [participants, setParticipants] = useState(initialDraft.participants)
+  const [tagId, setTagId] = useState(initialDraft.tagId)
   const [description, setDescription] = useState(initialDraft.description)
   const [eventLocation, setEventLocation] = useState(initialDraft.eventLocation)
   const [startsAt, setStartsAt] = useState(initialDraft.startsAt)
@@ -215,6 +217,7 @@ export const CalendarEditor = memo(function CalendarEditor({
         recurrenceWeekdays,
         recurrenceEndsOn,
         participants,
+        tagId,
       })
     } finally {
       setSubmitting(false)
@@ -408,6 +411,8 @@ export const CalendarEditor = memo(function CalendarEditor({
             )
           }
         />
+
+        <CalendarEditorTagSection dashboardId={dashboardId} selected={tagId} onChange={setTagId} />
 
         {showLocation && (
           <input

@@ -1,3 +1,4 @@
+import enum
 import uuid
 from datetime import datetime
 
@@ -11,11 +12,38 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+
+
+class TagColor(enum.StrEnum):
+    """The palette a tag picks from. The client maps each name to its own pill and dot shades."""
+
+    red = "red"
+    orange = "orange"
+    amber = "amber"
+    lime = "lime"
+    emerald = "emerald"
+    cyan = "cyan"
+    blue = "blue"
+    violet = "violet"
+    pink = "pink"
+
+
+class CalendarTag(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """A dashboard's own kind of event ("Bills", "Birthdays"), named and colored (FDR-006 §7)."""
+
+    __tablename__ = "calendar_tags"
+    __table_args__ = (Index("uq_calendar_tags_dashboard_name", "dashboard_id", text("lower(name)"), unique=True),)
+
+    # Cascades, so the retention sweep and `purge_dashboard` need no statement of their own.
+    dashboard_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("dashboards.id", ondelete="CASCADE"), nullable=False)
+    name: Mapped[str] = mapped_column(String(40), nullable=False)
+    color: Mapped[str] = mapped_column(String(20), nullable=False)
 
 
 class CalendarEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -25,11 +53,13 @@ class CalendarEvent(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_calendar_events_dashboard_id", "dashboard_id", "deleted_at"),
         Index("ix_calendar_events_created_by", "created_by", "deleted_at"),
         Index("ix_calendar_events_starts_at", "starts_at"),
+        Index("ix_calendar_events_tag_id", "tag_id"),
     )
 
     dashboard_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("dashboards.id"), nullable=False)
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     updated_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    tag_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("calendar_tags.id", ondelete="SET NULL"), nullable=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     location: Mapped[str | None] = mapped_column(String(200), nullable=True)

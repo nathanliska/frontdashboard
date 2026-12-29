@@ -1,7 +1,7 @@
 # FDR-006: Calendar & Events
 
 **Status:** Active
-**Last reviewed:** 2026-12-28
+**Last reviewed:** 2026-12-29
 
 ## Overview
 
@@ -35,7 +35,7 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
 - **Event editor.** A bottom sheet on a phone and a narrow centred panel on a wider screen, top to
   bottom: title; a date with an All day switch beside it; start and end times; a Repeat row that
   reads "Every [N] [weeks]" once repeating, a Su–Sa weekday row for weekly, and an end of Never or a
-  date; participants; then Location and Notes, which stay links until used or already filled. A
+  date; participants; the tag; then Location and Notes, which stay links until used or already filled. A
   one-line summary ("Every other Monday and Thursday") shows only where the controls don't already
   read as it — picked weekdays or an end date — and never beside a validation error. Cancel and Save sit in a
   footer that stays pinned while the sheet scrolls. It is a real dialog: Escape closes it, Tab stays
@@ -90,6 +90,14 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
   on month and week pills — up to three, stacked where the pill is narrow, so a phone shows them
   too. A small month widget whose cells fold to one line has no room and shows none. A color is
   hashed from the user id, so there is nothing to configure.
+- **Tags.** Each dashboard keeps its own list of tags, a name (unique there, ignoring case) and one
+  of nine preset colors, and an event may wear one. Anyone who can edit the dashboard creates one
+  from the event editor and renames, recolors or deletes them under **Edit tags**, where each change
+  saves as it is made. Deleting asks first; its events stay, untagged. The tag colors the event's
+  month and week pills, the dot that stands in for a pill, and a bar on day-view and agenda rows; an
+  untagged event is gray. Its name shows on the day list's cards and on hover, and screen readers
+  hear it on cards and rows but not on month and week pills, whose day speaks as one label. A new
+  tag typed but not added holds the event's save back rather than being dropped by it.
 
 ## Design Decisions
 
@@ -226,6 +234,26 @@ dashboard alone — a participant row grants nothing.
 **Tradeoff:** Naming one occurrence's stand-in needs a separate mechanism if it is ever wanted,
 and the picker must distinguish current members (from `/members`) from former ones (named only on
 the event).
+
+### 7. Color says what kind of event it is, through a shared list of tags
+
+**Decision:** The tag owns an event's color. A tag is a row belonging to the dashboard, an event
+points at no more than one, and it covers the whole series. Whether an event repeats has no color.
+**Why:** Most household events repeat, so coloring by repetition painted a whole month one color
+while bills, paydays and birthdays could only be told apart by reading them. A pill can show one
+color, hence one tag. A shared row means renaming or recoloring once restyles every event; a color
+stored per event would keep its meaning in people's heads, and free text would split "Bill" from
+"Bills". The palette is fixed so that every choice stays readable on the dark theme.
+**Tradeoff:** No second tag, no different tag for one occurrence, no filtering, and no tagging in
+bulk. A deleted tag is gone, along with which events wore it: the confirmation is the safeguard,
+since a tag is quick to recreate ([ADR-007](../adr/ADR-007-soft-delete-boundary.md)). Reads carry
+the resolved tag, so a rename makes every open calendar refetch its occurrences. The editor drops
+a picked tag that is deleted while it is open, and sends the tag only when it changed, so a tag
+deleted meanwhile does not refuse the save.
+
+A dashboard holds at most 50 tags, which bounds the picker rather than storage.
+
+### 8. Creating events is capped
 
 Creating an event is refused once the creator holds the configured ceiling, or once the dashboard
 does. Trashed events count until the reaper purges them ([ADR-020](../adr/ADR-020-resource-quotas.md));

@@ -131,6 +131,9 @@ describe('NotificationsPage', () => {
         'calendar.event.deleted',
         'calendar.event.occurrence.updated',
         'calendar.event.occurrence.cancelled',
+        'calendar.tag.created',
+        'calendar.tag.updated',
+        'calendar.tag.deleted',
       ],
     })
   })

@@ -4,6 +4,9 @@ import {
   CalendarEventResponse,
   type CalendarEventUpdate,
   CalendarOccurrenceResponse,
+  type CalendarTagCreate,
+  CalendarTagResponse,
+  type CalendarTagUpdate,
   type RecurrenceRule,
   ResourceAccessResponse,
   ShareResponse,
@@ -21,6 +24,8 @@ export type CalendarEvent = CalendarEventResponse
 export type TrashedEvent = TrashedEventSummary
 export type EventTrashCursor = TrashedEventCursor
 export type CalendarOccurrence = CalendarOccurrenceResponse
+export type CalendarTag = CalendarTagResponse
+export type UpdateCalendarTagInput = CalendarTagUpdate
 
 export interface CreateCalendarEventInput {
   dashboard_id?: string
@@ -33,6 +38,7 @@ export interface CreateCalendarEventInput {
   all_day: boolean
   recurrence?: RecurrenceRule
   participants?: string[]
+  tag_id?: string
 }
 
 /**
@@ -97,6 +103,39 @@ export async function apiUpdateEvent(
   })
   if (!res.ok) throw await readError(res, 'Failed to update event')
   return parseEvent(res)
+}
+
+export async function apiListTags(dashboardId: string): Promise<CalendarTag[]> {
+  const query = new URLSearchParams({ dashboard_id: dashboardId })
+  const res = await apiFetch(`/api/calendar/tags?${query}`)
+  if (!res.ok) throw await readError(res, 'Failed to load tags')
+  return parseJson(res, z.array(CalendarTagResponse))
+}
+
+export async function apiCreateTag(input: CalendarTagCreate): Promise<CalendarTag> {
+  const res = await apiFetch('/api/calendar/tags', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+  if (!res.ok) throw await readError(res, 'Failed to create tag')
+  return parseJson(res, CalendarTagResponse)
+}
+
+export async function apiUpdateTag(
+  tagId: string,
+  input: UpdateCalendarTagInput,
+): Promise<CalendarTag> {
+  const res = await apiFetch(`/api/calendar/tags/${tagId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  })
+  if (!res.ok) throw await readError(res, 'Failed to update tag')
+  return parseJson(res, CalendarTagResponse)
+}
+
+export async function apiDeleteTag(tagId: string): Promise<void> {
+  const res = await apiFetch(`/api/calendar/tags/${tagId}`, { method: 'DELETE' })
+  if (!res.ok) throw await readError(res, 'Failed to delete tag')
 }
 
 export async function apiDeleteEvent(eventId: string): Promise<void> {

@@ -18,6 +18,7 @@ export type CalendarEditorDraft = {
   recurrenceWeekdays: number[]
   recurrenceEndsOn: string
   participants: string[]
+  tagId: string | null
 }
 
 export const WEEKDAY_PICKER_OPTIONS = [
@@ -44,6 +45,7 @@ export function createDefaultCalendarEditorDraft(baseDate?: Date): CalendarEdito
     recurrenceWeekdays: [],
     recurrenceEndsOn: '',
     participants: [],
+    tagId: null,
   }
 }
 
@@ -70,6 +72,7 @@ export function createCalendarEditorDraftFromEvent(event: CalendarEvent): Calend
         )
       : '',
     participants: event.participants.map((participant) => participant.user_id),
+    tagId: event.tag?.id ?? null,
   }
 }
 
@@ -384,5 +387,7 @@ export function buildEventUpdateFromDraft(
     location: draft.eventLocation.trim() || null,
     ...(rescheduled && { ...schedule, timezone }),
     participants: draft.participants,
+    // Only when changed: a tag someone deleted while this was open would refuse the whole save.
+    ...(draft.tagId !== initial.tagId && { tag_id: draft.tagId }),
   }
 }

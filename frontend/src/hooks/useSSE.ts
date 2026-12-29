@@ -10,6 +10,7 @@ import {
 } from '../api/generated/contract'
 import { handleAgendaResourceEvent } from '../resources/agendaData'
 import { handleCalendarResourceEvent } from '../resources/calendarData'
+import { handleCalendarTagResourceEvent } from '../resources/calendarTags'
 import { handleListResourceEvent } from '../resources/listData'
 import { handleMembersResourceEvent } from '../resources/membersData'
 import { useAuthStore } from '../stores/auth'
@@ -81,6 +82,9 @@ const EVENT_ROUTES: Record<EventType, EventRoute> = {
   'calendar.event.deleted': 'calendar',
   'calendar.event.occurrence.updated': 'calendar',
   'calendar.event.occurrence.cancelled': 'calendar',
+  'calendar.tag.created': 'calendar',
+  'calendar.tag.updated': 'calendar',
+  'calendar.tag.deleted': 'calendar',
   'dashboard.created': 'dashboard',
   'dashboard.updated': 'dashboard',
   'dashboard.deleted': 'dashboard',
@@ -94,6 +98,7 @@ const RESYNC_TARGETS: Record<string, readonly EventRoute[]> = {
   list: ['list'],
   list_item: ['list'],
   calendar_event: ['calendar'],
+  calendar_tag: ['calendar'],
   dashboard: ['dashboard'],
 }
 
@@ -254,6 +259,7 @@ export function useSSE(): void {
       const isOwnEcho = isOwnFrame(data, userId)
       addActivity(data, userId)
       handleCalendarResourceEvent(data, { isOwnEcho })
+      handleCalendarTagResourceEvent(data, { isOwnEcho })
       handleAgendaResourceEvent(data, { isOwnEcho })
     }
 
@@ -288,7 +294,10 @@ export function useSSE(): void {
       const wants = (route: EventRoute) => routes === null || routes.has(route)
 
       if (wants('list')) handleListResourceEvent(RESYNC_SIGNAL)
-      if (wants('calendar')) handleCalendarResourceEvent(RESYNC_SIGNAL)
+      if (wants('calendar')) {
+        handleCalendarResourceEvent(RESYNC_SIGNAL)
+        handleCalendarTagResourceEvent(RESYNC_SIGNAL)
+      }
       if (wants('list') || wants('calendar')) handleAgendaResourceEvent(RESYNC_SIGNAL)
       if (wants('dashboard')) {
         handleMembersResourceEvent(RESYNC_SIGNAL)

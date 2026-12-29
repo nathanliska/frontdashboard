@@ -103,6 +103,25 @@ describe('CalendarDayOccurrences', () => {
     expect(overflow.title.split('\n')).toHaveLength(2)
   })
 
+  it('colors a pill by its tag, and names the tag on hover; repeating has no color of its own', () => {
+    render(
+      <CalendarDayOccurrences
+        heading={HEADING}
+        occurrences={[
+          { ...occurrence(0), tag: { id: 'tag-1', name: 'Bills', color: 'amber' } },
+          { ...occurrence(1), recurring: true },
+          occurrence(2),
+        ]}
+        day={DAY}
+        height={200}
+        density="month"
+      />,
+    )
+    expect(screen.getByTitle(/Event 0.*Bills/)).toHaveClass('text-amber-300')
+    expect(screen.getByTitle(/Event 1/)).toHaveClass('text-zinc-300')
+    expect(screen.getByTitle(/Event 2/)).toHaveClass('text-zinc-300')
+  })
+
   it('lets a narrow body give up the time and the ellipsis for the title, and stack the dots, in CSS', () => {
     const withParticipant = {
       ...occurrence(0),

@@ -11,7 +11,7 @@ from app.auth.dependencies import get_current_user, require_csrf
 from app.config import settings
 from app.database import get_db
 from app.limiter import WRITE_LIMIT, limiter
-from app.models.calendar import CalendarEvent, CalendarEventOverride, CalendarEventParticipant
+from app.models.calendar import CalendarEvent, CalendarEventOverride, CalendarEventParticipant, CalendarTag
 from app.models.dashboard import Dashboard
 from app.models.share import EffectiveRole, ResourceShare
 from app.models.user import User
@@ -23,6 +23,7 @@ from app.schemas.calendar import (
     CalendarOccurrenceMutationResponse,
     CalendarOccurrenceResponse,
     CalendarOccurrenceUpdate,
+    CalendarTagResponse,
     RecurrenceRule,
     TrashedEventCursor,
     TrashedEventPage,
@@ -119,7 +120,32 @@ async def _participants_by_event(
     return participants
 
 
-def _event_response(event: CalendarEvent, participants: list[CalendarEventParticipantResponse]) -> CalendarEventResponse:
+async def _assert_tag_on_dashboard(db: AsyncSession, tag_id: uuid.UUID, dashboard_id: uuid.UUID) -> None:
+    """Refuse a tag belonging to another dashboard with a 422, the same as one that doesn't exist."""
+    found = await db.scalar(select(CalendarTag.id).where(CalendarTag.id == tag_id, CalendarTag.dashboard_id == dashboard_id))
+    if found is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Tag not found on this dashboard")
+
+
+async def _tags_by_id(db: AsyncSession, tag_ids: set[uuid.UUID | None]) -> dict[uuid.UUID | None, CalendarTagResponse]:
+    wanted = tag_ids - {None}
+    if not wanted:
+        return {}
+    result = await db.execute(select(CalendarTag).where(CalendarTag.id.in_(wanted)))
+    return {tag.id: CalendarTagResponse.model_validate(tag) for tag in result.scalars().all()}
+
+
+async def _load_event_response(db: AsyncSession, event: CalendarEvent) -> CalendarEventResponse:
+    participants = await _participants_by_event(db, {event.id})
+    tags = await _tags_by_id(db, {event.tag_id})
+    return _event_response(event, participants.get(event.id, []), tags.get(event.tag_id))
+
+
+def _event_response(
+    event: CalendarEvent,
+    participants: list[CalendarEventParticipantResponse],
+    tag: CalendarTagResponse | None,
+) -> CalendarEventResponse:
     start_date, end_date = covered_days(event.starts_at, event.ends_at, event.timezone) if event.all_day else (None, None)
     return CalendarEventResponse(
         id=event.id,
@@ -137,12 +163,17 @@ def _event_response(event: CalendarEvent, participants: list[CalendarEventPartic
         updated_by=event.updated_by,
         recurrence=RecurrenceRule.model_validate(event.recurrence) if event.recurrence else None,
         participants=participants,
+        tag=tag,
         created_at=event.created_at,
         updated_at=event.updated_at,
     )
 
 
-def _occurrence_response(occurrence, participants: list[CalendarEventParticipantResponse]) -> CalendarOccurrenceResponse:
+def _occurrence_response(
+    occurrence,
+    participants: list[CalendarEventParticipantResponse],
+    tag: CalendarTagResponse | None,
+) -> CalendarOccurrenceResponse:
     return CalendarOccurrenceResponse(
         event_id=occurrence.event_id,
         occurrence_start=occurrence.occurrence_start,
@@ -159,6 +190,7 @@ def _occurrence_response(occurrence, participants: list[CalendarEventParticipant
         recurring=occurrence.recurring,
         is_exception=occurrence.is_exception,
         participants=participants,
+        tag=tag,
     )
 
 
@@ -192,6 +224,9 @@ async def create_event(
         detail=limit_message("events on this dashboard", settings.quota_events_per_dashboard, reclaim="expiry"),
     )
 
+    if body.tag_id is not None:
+        await _assert_tag_on_dashboard(db, body.tag_id, dashboard.id)
+
     starts_at = body.starts_at.astimezone(UTC)
     ends_at = body.ends_at.astimezone(UTC)
     if body.all_day:
@@ -201,6 +236,7 @@ async def create_event(
         dashboard_id=dashboard.id,
         created_by=current_user.id,
         updated_by=current_user.id,
+        tag_id=body.tag_id,
         title=body.title,
         description=body.description,
         location=body.location,
@@ -230,7 +266,7 @@ async def create_event(
         client_id=client_id,
     )
     await db.refresh(event)
-    return _event_response(event, (await _participants_by_event(db, {event.id})).get(event.id, []))
+    return await _load_event_response(db, event)
 
 
 def _too_many_occurrences() -> HTTPException:
@@ -351,7 +387,12 @@ async def list_occurrences(
 
     occurrences.sort(key=lambda occurrence: (occurrence.occurrence_start, occurrence.title.lower()))
     participants = await _participants_by_event(db, {occurrence.event_id for occurrence in occurrences})
-    return [_occurrence_response(occurrence, participants.get(occurrence.event_id, [])) for occurrence in occurrences]
+    tag_ids = {event.id: event.tag_id for event in events}
+    tags = await _tags_by_id(db, set(tag_ids.values()))
+    return [
+        _occurrence_response(occurrence, participants.get(occurrence.event_id, []), tags.get(tag_ids[occurrence.event_id]))
+        for occurrence in occurrences
+    ]
 
 
 # Declared above `/events/{event_id}`: FastAPI matches in definition order, so below it "trash"
@@ -443,7 +484,7 @@ async def get_event(
 ) -> CalendarEventResponse:
     """Return a single calendar event the caller can access."""
     event, _dashboard, _shares, _role = await _get_event_access(event_id, current_user, db)
-    return _event_response(event, (await _participants_by_event(db, {event.id})).get(event.id, []))
+    return await _load_event_response(db, event)
 
 
 @router.patch("/events/{event_id}", response_model=CalendarEventResponse)
@@ -490,6 +531,10 @@ async def update_event(
             # An override identifies one occurrence of a series; with the series gone it is an
             # edit no code path can reach or remove.
             await db.execute(delete(CalendarEventOverride).where(CalendarEventOverride.calendar_event_id == event.id))
+    if "tag_id" in body.model_fields_set:
+        if body.tag_id is not None:
+            await _assert_tag_on_dashboard(db, body.tag_id, dashboard.id)
+        event.tag_id = body.tag_id
     if body.participants is not None:
         await _replace_participants(db, event, body.participants, dashboard, shares)
     event.updated_by = current_user.id
@@ -511,7 +556,7 @@ async def update_event(
         client_id=client_id,
     )
     await db.refresh(event)
-    return _event_response(event, (await _participants_by_event(db, {event.id})).get(event.id, []))
+    return await _load_event_response(db, event)
 
 
 @router.patch("/events/{event_id}/occurrences", response_model=CalendarOccurrenceMutationResponse)
@@ -588,7 +633,11 @@ async def update_occurrence(
         return CalendarOccurrenceMutationResponse(cancelled=True, occurrence=None)
     return CalendarOccurrenceMutationResponse(
         cancelled=False,
-        occurrence=_occurrence_response(occurrence, (await _participants_by_event(db, {event.id})).get(event.id, [])),
+        occurrence=_occurrence_response(
+            occurrence,
+            (await _participants_by_event(db, {event.id})).get(event.id, []),
+            (await _tags_by_id(db, {event.tag_id})).get(event.tag_id),
+        ),
     )
 
 
@@ -663,7 +712,7 @@ async def restore_event(
         client_id=client_id,
     )
     await db.refresh(event)
-    return _event_response(event, (await _participants_by_event(db, {event.id})).get(event.id, []))
+    return await _load_event_response(db, event)
 
 
 @router.delete("/events/{event_id}/trash", status_code=status.HTTP_204_NO_CONTENT)

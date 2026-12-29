@@ -24,7 +24,8 @@ Split on **what it costs to reconstruct the thing**, not on what kind of thing i
 
 - **Recoverable** — `Dashboard`, `List`, `CalendarEvent`. `DELETE` stamps `deleted_at`; the row
   disappears from every listing and access path and is restorable until purged.
-- **Removed outright** — `ListItem`, `DashboardWidget`. No tombstone, no column, gone on `DELETE`.
+- **Removed outright** — `ListItem`, `DashboardWidget`, `CalendarTag`. No tombstone, no column,
+  gone on `DELETE`.
 
 A list item is a line of text; retyping it is cheaper than any machinery that could return it. A
 calendar event carries a title, description, location, start, end, timezone, an all-day flag and a

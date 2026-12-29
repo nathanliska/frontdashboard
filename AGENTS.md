@@ -149,8 +149,8 @@ make audit       # dependency CVE audit (osv-scanner, both lockfiles)
 - **Sharing**: dashboards are shared with users (viewer/editor, owner = creator); lists and
   calendar events **inherit** access from the dashboard they belong to, so their
   `/shares` endpoints are deliberate 409 stubs.
-- **Delete boundary**: dashboards, lists and calendar events are recoverable; list items and
-  widgets are removed outright. Every tombstone has an endpoint that clears it
+- **Delete boundary**: dashboards, lists and calendar events are recoverable; list items,
+  widgets and calendar tags are removed outright. Every tombstone has an endpoint that clears it
   ([ADR-007](docs/adr/ADR-007-soft-delete-boundary.md)).
 - **Auth**: one opaque session cookie resolved against a `sessions` row on every request, plus an
   `Origin` check and CSRF double-submit. No JWT, no refresh token, no localStorage tokens

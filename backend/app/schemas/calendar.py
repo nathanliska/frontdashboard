@@ -1,9 +1,10 @@
 import uuid
 from datetime import date, datetime
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.models.calendar import TagColor
 from app.schemas.common import PatchModel
 from app.schemas.timezones import TimeZoneName
 
@@ -37,6 +38,28 @@ class RecurrenceRule(BaseModel):
         return self
 
 
+TagName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class CalendarTagCreate(BaseModel):
+    dashboard_id: uuid.UUID
+    name: TagName
+    color: TagColor
+
+
+class CalendarTagUpdate(PatchModel):
+    name: TagName | None = None
+    color: TagColor | None = None
+
+
+class CalendarTagResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    color: TagColor
+
+
 class CalendarEventBase(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
@@ -64,12 +87,15 @@ class CalendarEventBase(BaseModel):
 class CalendarEventCreate(CalendarEventBase):
     dashboard_id: uuid.UUID
     participants: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+    tag_id: uuid.UUID | None = None
 
 
 class CalendarEventUpdate(PatchModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     # The full replacement set; absent leaves participants untouched, `[]` clears them.
     participants: list[uuid.UUID] | None = Field(default=None, max_length=50)
+    # Absent leaves the tag alone; null removes it.
+    tag_id: uuid.UUID | None = None
     description: str | None = Field(default=None, max_length=5000)
     location: str | None = Field(default=None, max_length=200)
     starts_at: datetime | None = None
@@ -140,6 +166,7 @@ class CalendarEventResponse(BaseModel):
     updated_by: uuid.UUID
     recurrence: RecurrenceRule | None
     participants: list[CalendarEventParticipantResponse] = []
+    tag: CalendarTagResponse | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -161,6 +188,7 @@ class CalendarOccurrenceResponse(BaseModel):
     recurring: bool
     is_exception: bool
     participants: list[CalendarEventParticipantResponse] = []
+    tag: CalendarTagResponse | None = None
 
 
 class TrashedEventSummary(BaseModel):

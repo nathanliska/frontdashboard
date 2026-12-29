@@ -103,6 +103,9 @@ const ACTIVITY_CATEGORIES = [
       'calendar.event.deleted',
       'calendar.event.occurrence.updated',
       'calendar.event.occurrence.cancelled',
+      'calendar.tag.created',
+      'calendar.tag.updated',
+      'calendar.tag.deleted',
     ],
   },
 ] as const
@@ -369,6 +372,21 @@ export function formatActivityEvent(event: ActivityEvent): ActivityPresentation 
         badge: 'Calendar',
         summary: `You cancelled the ${occurrenceLabel(payload)} of ${quoted(payloadString(payload, 'title'), 'an event')}.`,
       }
+    case 'calendar.tag.created':
+      return {
+        badge: 'Calendar',
+        summary: `You created the tag ${quoted(payloadString(payload, 'name'), 'on a calendar')}.`,
+      }
+    case 'calendar.tag.updated':
+      return {
+        badge: 'Calendar',
+        summary: `You updated the tag ${quoted(payloadString(payload, 'name'), 'on a calendar')}.`,
+      }
+    case 'calendar.tag.deleted':
+      return {
+        badge: 'Calendar',
+        summary: `You deleted the tag ${quoted(payloadString(payload, 'name'), 'on a calendar')}.`,
+      }
     default:
       return {
         badge: 'Activity',
@@ -408,6 +426,7 @@ const COLLAPSE_ON_ENTITY: ReadonlySet<string> = new Set([
   'list.item.updated',
   'calendar.event.updated',
   'calendar.event.occurrence.updated',
+  'calendar.tag.updated',
 ])
 
 function collapseKey(event: ActivityEvent): string | null {

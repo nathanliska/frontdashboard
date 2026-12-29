@@ -130,7 +130,7 @@ async def purge_dashboard(db: AsyncSession, dashboard: Dashboard) -> None:
 
     Same FK ordering as `reap_expired_trash`, for one row rather than a horizon: lists, items and
     events are swept by hand because their `dashboard_id` carries no ON DELETE, while widgets,
-    invites and share rows cascade.
+    calendar tags, invites and share rows cascade.
     """
     doomed_list_ids = select(List.id).where(List.dashboard_id == dashboard.id).scalar_subquery()
     await db.execute(delete(ListItem).where(ListItem.list_id.in_(doomed_list_ids)))

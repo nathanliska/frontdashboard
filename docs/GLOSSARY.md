@@ -35,6 +35,8 @@ in the abstract) are not defined here.
 
 **Trash** — The one "put away" state, for dashboards, lists and calendar events alike: delete stamps `deleted_at`, the row disappears from every listing and access path, and it stays restorable — from its trash view, or from an Undo on the deletion toast — until purged on demand or by the reaper 30 days later. Replaced the separate **Archive** flag (removed 2026-07-27) — two overlapping hide-this states with different promises was one too many. See [ADR-007](adr/ADR-007-soft-delete-boundary.md).
 
+**Tag** — A dashboard's own kind of calendar event, such as "Bills": a name and a preset color that everyone on the dashboard shares. An event wears at most one, for its whole series. Not a list item's *category*, which is free text. See [FDR-006](fdr/FDR-006-calendar-and-events.md).
+
 **List** — A checklist/task list of items. See [FDR-005](fdr/FDR-005-lists.md).
 
 **List Item** — An entry in a list, with optional due date, priority, category, assignee, and a manual sort order.

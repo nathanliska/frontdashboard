@@ -17,6 +17,7 @@ function makeDraft(overrides: Partial<CalendarEditorDraft> = {}): CalendarEditor
     recurrenceWeekdays: [],
     recurrenceEndsOn: '',
     participants: [],
+    tagId: null,
     ...overrides,
   }
 }

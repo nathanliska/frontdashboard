@@ -44,6 +44,9 @@ class EventType(enum.StrEnum):
     calendar_event_deleted = "calendar.event.deleted"
     calendar_event_occurrence_updated = "calendar.event.occurrence.updated"
     calendar_event_occurrence_cancelled = "calendar.event.occurrence.cancelled"
+    calendar_tag_created = "calendar.tag.created"
+    calendar_tag_updated = "calendar.tag.updated"
+    calendar_tag_deleted = "calendar.tag.deleted"
 
 
 class ChangedField(enum.StrEnum):
