@@ -10,7 +10,7 @@ export type ActivityEventResponse = z.infer<typeof ActivityEventResponse>;
 export const ActivityEventResponse = z.object({ actor_display_name: z.string(), actor_id: z.uuid(), created_at: z.iso.datetime(), entity_id: z.uuid(), entity_type: z.string(), event_id: z.number().int(), event_type: z.string(), payload: z.record(z.string(), z.unknown()) }).catchall(z.unknown());
 
 export type EventType = z.infer<typeof EventType>;
-export const EventType = z.enum(["list.created", "list.updated", "list.deleted", "list.reordered", "list.item.created", "list.item.updated", "list.item.checked", "list.item.deleted", "list.item.reordered", "dashboard.created", "dashboard.updated", "dashboard.deleted", "dashboard.share_added", "dashboard.share_updated", "dashboard.share_removed", "calendar.event.created", "calendar.event.updated", "calendar.event.deleted", "calendar.event.occurrence.updated", "calendar.event.occurrence.cancelled"]);
+export const EventType = z.enum(["list.created", "list.updated", "list.deleted", "list.reordered", "list.item.created", "list.item.updated", "list.item.checked", "list.item.deleted", "list.item.reordered", "dashboard.created", "dashboard.updated", "dashboard.deleted", "dashboard.share_added", "dashboard.share_updated", "dashboard.share_removed", "calendar.event.created", "calendar.event.updated", "calendar.event.deleted", "calendar.event.occurrence.updated", "calendar.event.occurrence.cancelled", "calendar.tag.created", "calendar.tag.updated", "calendar.tag.deleted"]);
 
 export type ChangedField = z.infer<typeof ChangedField>;
 export const ChangedField = z.enum(["layout", "widgets", "name", "restored", "shares"]);
@@ -34,25 +34,37 @@ export type RecurrenceRule = z.infer<typeof RecurrenceRule>;
 export const RecurrenceRule = z.object({ by_weekday: z.array(z.number().int()).nullable().optional(), count: z.number().int().min(1).max(1000).nullable().optional(), frequency: z.enum(["daily", "weekly", "monthly", "yearly"]), interval: z.number().int().min(1).max(366).default(1), until: z.iso.datetime().nullable().optional() }).catchall(z.unknown());
 
 export type CalendarEventCreate = z.infer<typeof CalendarEventCreate>;
-export const CalendarEventCreate = z.object({ all_day: z.boolean().default(false), dashboard_id: z.uuid(), description: z.string().max(5000).nullable().optional(), ends_at: z.iso.datetime(), location: z.string().max(200).nullable().optional(), participants: z.array(z.uuid()).max(50).optional(), recurrence: RecurrenceRule.nullable().optional(), starts_at: z.iso.datetime(), timezone: z.string().min(1).max(100), title: z.string().min(1).max(200) }).catchall(z.unknown());
+export const CalendarEventCreate = z.object({ all_day: z.boolean().default(false), dashboard_id: z.uuid(), description: z.string().max(5000).nullable().optional(), ends_at: z.iso.datetime(), location: z.string().max(200).nullable().optional(), participants: z.array(z.uuid()).max(50).optional(), recurrence: RecurrenceRule.nullable().optional(), starts_at: z.iso.datetime(), tag_id: z.uuid().nullable().optional(), timezone: z.string().min(1).max(100), title: z.string().min(1).max(200) }).catchall(z.unknown());
 
 export type CalendarEventParticipantResponse = z.infer<typeof CalendarEventParticipantResponse>;
 export const CalendarEventParticipantResponse = z.object({ display_name: z.string(), user_id: z.uuid() }).catchall(z.unknown());
 
+export type TagColor = z.infer<typeof TagColor>;
+export const TagColor = z.enum(["red", "orange", "amber", "lime", "emerald", "cyan", "blue", "violet", "pink"]);
+
+export type CalendarTagResponse = z.infer<typeof CalendarTagResponse>;
+export const CalendarTagResponse = z.object({ color: TagColor, id: z.uuid(), name: z.string() }).catchall(z.unknown());
+
 export type CalendarEventResponse = z.infer<typeof CalendarEventResponse>;
-export const CalendarEventResponse = z.object({ all_day: z.boolean(), created_at: z.iso.datetime(), created_by: z.uuid(), dashboard_id: z.uuid(), description: z.string().nullable(), end_date: z.iso.date().nullable().optional(), ends_at: z.iso.datetime(), id: z.uuid(), location: z.string().nullable(), participants: z.array(CalendarEventParticipantResponse).default([]), recurrence: RecurrenceRule.nullable(), start_date: z.iso.date().nullable().optional(), starts_at: z.iso.datetime(), timezone: z.string(), title: z.string(), updated_at: z.iso.datetime(), updated_by: z.uuid() }).catchall(z.unknown());
+export const CalendarEventResponse = z.object({ all_day: z.boolean(), created_at: z.iso.datetime(), created_by: z.uuid(), dashboard_id: z.uuid(), description: z.string().nullable(), end_date: z.iso.date().nullable().optional(), ends_at: z.iso.datetime(), id: z.uuid(), location: z.string().nullable(), participants: z.array(CalendarEventParticipantResponse).default([]), recurrence: RecurrenceRule.nullable(), start_date: z.iso.date().nullable().optional(), starts_at: z.iso.datetime(), tag: CalendarTagResponse.nullable().optional(), timezone: z.string(), title: z.string(), updated_at: z.iso.datetime(), updated_by: z.uuid() }).catchall(z.unknown());
 
 export type CalendarEventUpdate = z.infer<typeof CalendarEventUpdate>;
-export const CalendarEventUpdate = z.object({ all_day: z.boolean().nullable(), description: z.string().max(5000).nullable(), ends_at: z.iso.datetime().nullable(), location: z.string().max(200).nullable(), participants: z.array(z.uuid()).max(50).nullable(), recurrence: RecurrenceRule.nullable(), starts_at: z.iso.datetime().nullable(), timezone: z.string().min(1).max(100).nullable(), title: z.string().min(1).max(200).nullable() }).partial().catchall(z.unknown());
+export const CalendarEventUpdate = z.object({ all_day: z.boolean().nullable(), description: z.string().max(5000).nullable(), ends_at: z.iso.datetime().nullable(), location: z.string().max(200).nullable(), participants: z.array(z.uuid()).max(50).nullable(), recurrence: RecurrenceRule.nullable(), starts_at: z.iso.datetime().nullable(), tag_id: z.uuid().nullable(), timezone: z.string().min(1).max(100).nullable(), title: z.string().min(1).max(200).nullable() }).partial().catchall(z.unknown());
 
 export type CalendarOccurrenceResponse = z.infer<typeof CalendarOccurrenceResponse>;
-export const CalendarOccurrenceResponse = z.object({ all_day: z.boolean(), created_by: z.uuid(), description: z.string().nullable(), end_date: z.iso.date().nullable().optional(), event_id: z.uuid(), is_exception: z.boolean(), location: z.string().nullable(), occurrence_end: z.iso.datetime(), occurrence_start: z.iso.datetime(), original_start: z.iso.datetime(), participants: z.array(CalendarEventParticipantResponse).default([]), recurring: z.boolean(), start_date: z.iso.date().nullable().optional(), timezone: z.string(), title: z.string() }).catchall(z.unknown());
+export const CalendarOccurrenceResponse = z.object({ all_day: z.boolean(), created_by: z.uuid(), description: z.string().nullable(), end_date: z.iso.date().nullable().optional(), event_id: z.uuid(), is_exception: z.boolean(), location: z.string().nullable(), occurrence_end: z.iso.datetime(), occurrence_start: z.iso.datetime(), original_start: z.iso.datetime(), participants: z.array(CalendarEventParticipantResponse).default([]), recurring: z.boolean(), start_date: z.iso.date().nullable().optional(), tag: CalendarTagResponse.nullable().optional(), timezone: z.string(), title: z.string() }).catchall(z.unknown());
 
 export type CalendarOccurrenceMutationResponse = z.infer<typeof CalendarOccurrenceMutationResponse>;
 export const CalendarOccurrenceMutationResponse = z.object({ cancelled: z.boolean(), occurrence: CalendarOccurrenceResponse.nullable().optional() }).catchall(z.unknown());
 
 export type CalendarOccurrenceUpdate = z.infer<typeof CalendarOccurrenceUpdate>;
 export const CalendarOccurrenceUpdate = z.object({ all_day: z.boolean().nullable().optional(), cancelled: z.boolean().default(false), description: z.string().max(5000).nullable().optional(), ends_at: z.iso.datetime().nullable().optional(), location: z.string().max(200).nullable().optional(), occurrence_start: z.iso.datetime(), starts_at: z.iso.datetime().nullable().optional(), timezone: z.string().min(1).max(100).nullable().optional(), title: z.string().min(1).max(200).nullable().optional() }).catchall(z.unknown());
+
+export type CalendarTagCreate = z.infer<typeof CalendarTagCreate>;
+export const CalendarTagCreate = z.object({ color: TagColor, dashboard_id: z.uuid(), name: z.string().min(1).max(40) }).catchall(z.unknown());
+
+export type CalendarTagUpdate = z.infer<typeof CalendarTagUpdate>;
+export const CalendarTagUpdate = z.object({ color: TagColor.nullable(), name: z.string().min(1).max(40).nullable() }).partial().catchall(z.unknown());
 
 export type CalendarWidgetConfig = z.infer<typeof CalendarWidgetConfig>;
 export const CalendarWidgetConfig = z.object({ view: z.string().nullable() }).partial().catchall(z.unknown());

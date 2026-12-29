@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import { Dialog } from '../ui/Dialog'
 
+/** Marks a step inside the editor that Escape backs out of, instead of closing the editor. */
+export const OWN_ESCAPE = { 'data-own-escape': '' }
+
 /**
  * The event editor's modal shell: a bottom sheet on a phone, a centred panel above `sm`.
  *
@@ -21,6 +24,9 @@ export function CalendarEditorDialog({
     <Dialog
       title={title}
       onClose={onClose}
+      onEscape={() => {
+        if (!document.activeElement?.closest('[data-own-escape]')) onClose()
+      }}
       hideHeader
       placement="sheet"
       contentClassName="flex flex-col"

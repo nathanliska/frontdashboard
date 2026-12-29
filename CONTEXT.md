@@ -114,6 +114,8 @@ _Last updated: 2026-12-22_
   and Delete permanently.
 - **Participants**: an event can name the members it is about — a label only, with no
   notification or access change. A member who leaves stays named as "(former)".
+- **Tags**: a dashboard's own named colors, one per event, set in the editor. The tag is what colors
+  an event everywhere; an untagged one is gray.
 - **Day-dependent views refresh at local midnight** and on tab wake (`useLocalDay()`).
 
 **Notifications & activity** — [FDR-007](docs/fdr/FDR-007-notifications-and-activity.md)

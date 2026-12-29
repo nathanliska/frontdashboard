@@ -5,6 +5,7 @@ import {
   formatCalendarOccurrenceCellLabel,
   formatCalendarOccurrenceCellTitle,
 } from '../../utils/calendar/calendarUtils'
+import { tagTone } from '../../utils/calendar/tagPalette'
 import { cn } from '../../utils/shared/cn'
 import { ParticipantMicroDots } from './ParticipantDots'
 
@@ -26,16 +27,6 @@ export const MONTH_PILL_HEIGHT = DENSITY.month.rowHeight
 
 /** Mirrors `mb-1` under the heading line below. */
 export const DAY_HEADING_GAP = 4
-
-/** The tint a pill takes from what it stands for: a series, or a one-off. */
-export function occurrenceTint(occurrence: CalendarOccurrence): string {
-  return occurrence.recurring ? 'bg-emerald-500/12 text-emerald-300' : 'bg-sky-500/12 text-sky-300'
-}
-
-/** The same distinction as a solid dot, for a cell too narrow for the pill. */
-export function occurrenceDot(occurrence: CalendarOccurrence): string {
-  return occurrence.recurring ? 'bg-emerald-300' : 'bg-sky-300'
-}
 
 /**
  * How many of `total` occurrences a cell body `height` pixels tall shows, and how many it hides.
@@ -118,7 +109,7 @@ export function CalendarDayOccurrences({
               className={cn(
                 'flex items-center gap-1 rounded text-[11px] @max-[80px]:gap-0.5 @max-[80px]:px-0.5',
                 pill,
-                occurrenceTint(occurrence),
+                tagTone(occurrence.tag).pill,
               )}
             >
               {/* Stacked, three dots cost one dot's width and still fit the 16px month pill. */}

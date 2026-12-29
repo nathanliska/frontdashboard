@@ -9,6 +9,7 @@ import {
 } from '../../../utils/calendar/calendarUtils'
 import { cn } from '../../../utils/shared/cn'
 import { ParticipantDots } from '../../calendar/ParticipantDots'
+import { TagEdge } from '../../calendar/TagMarks'
 import { WidgetErrorState } from '../WidgetErrorState'
 
 const MAX_ITEMS = 10
@@ -93,6 +94,7 @@ function AgendaRow({ item }: { item: AgendaItem }) {
   return (
     <article className={cn('rounded-lg border px-2.5 py-2', tone)}>
       <div className="flex items-start gap-2">
+        {item.type === 'event' && <TagEdge tag={item.occurrence.tag} />}
         <span className="mt-0.5 shrink-0">
           {item.type === 'reminder' ? (
             item.status === 'overdue' ? (
@@ -101,7 +103,7 @@ function AgendaRow({ item }: { item: AgendaItem }) {
               <Clock3 size={13} className="text-amber-300" />
             )
           ) : (
-            <CalendarDays size={13} className="text-sky-300" />
+            <CalendarDays size={13} className="text-zinc-400" />
           )}
         </span>
         <div className="min-w-0 flex-1">
@@ -109,7 +111,7 @@ function AgendaRow({ item }: { item: AgendaItem }) {
           <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-500">
             <span className="truncate">{formatAgendaMeta(item)}</span>
             {item.type === 'event' && item.occurrence.recurring && (
-              <Repeat2 size={10} className="shrink-0 text-emerald-300" />
+              <Repeat2 size={10} className="shrink-0 text-zinc-400" />
             )}
             {item.type === 'event' && (
               <ParticipantDots participants={item.occurrence.participants} size="xs" />

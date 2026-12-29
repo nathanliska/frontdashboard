@@ -15,6 +15,7 @@ import {
   formatMonthLabel,
   formatOccurrenceSpan,
 } from '../../../utils/calendar/calendarUtils'
+import { tagTone } from '../../../utils/calendar/tagPalette'
 import { cn } from '../../../utils/shared/cn'
 import { CalendarDayNumber, DAY_NUMBER_HEIGHT } from '../../calendar/CalendarDayNumber'
 import {
@@ -23,11 +24,10 @@ import {
   hiddenOccurrencesTitle,
   MONTH_PILL_HEIGHT,
   OCCURRENCE_ROW_GAP,
-  occurrenceDot,
-  occurrenceTint,
 } from '../../calendar/CalendarDayOccurrences'
 import { dayCellTone } from '../../calendar/dayCellTone'
 import { ParticipantDots } from '../../calendar/ParticipantDots'
+import { TagEdge } from '../../calendar/TagMarks'
 import { type CalendarWidgetView, WidgetViewTabs } from './CalendarWidgetViewTabs'
 
 const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
@@ -60,15 +60,18 @@ export const DayCalendarWidget = memo(function DayCalendarWidget({
           {occurrences.map((occurrence) => (
             <article
               key={`${occurrence.event_id}:${occurrence.original_start}`}
-              className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-2"
+              className="flex gap-2 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-2"
             >
-              <div className="flex items-center justify-between gap-1.5">
-                <p className="text-xs font-medium text-zinc-100 truncate">{occurrence.title}</p>
-                <ParticipantDots participants={occurrence.participants} size="xs" />
-              </div>
-              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-500">
-                <Clock3 size={11} className="shrink-0" />
-                <span className="truncate">{formatOccurrenceSpan(occurrence)}</span>
+              <TagEdge tag={occurrence.tag} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1.5">
+                  <p className="text-xs font-medium text-zinc-100 truncate">{occurrence.title}</p>
+                  <ParticipantDots participants={occurrence.participants} size="xs" />
+                </div>
+                <div className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-500">
+                  <Clock3 size={11} className="shrink-0" />
+                  <span className="truncate">{formatOccurrenceSpan(occurrence)}</span>
+                </div>
               </div>
             </article>
           ))}
@@ -282,7 +285,7 @@ export const MonthCalendarWidget = memo(function MonthCalendarWidget({
                           title={formatCalendarOccurrenceCellTitle(dayOccurrences[0], day)}
                           className={cn(
                             'flex min-w-0 flex-1 rounded px-0.5 text-[11px] leading-3 @max-[36px]:hidden',
-                            occurrenceTint(dayOccurrences[0]),
+                            tagTone(dayOccurrences[0].tag).pill,
                           )}
                         >
                           <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap fade-end">
@@ -293,7 +296,7 @@ export const MonthCalendarWidget = memo(function MonthCalendarWidget({
                         <span
                           className={cn(
                             'hidden h-1.5 w-1.5 shrink-0 rounded-full @max-[36px]:block',
-                            occurrenceDot(dayOccurrences[0]),
+                            tagTone(dayOccurrences[0].tag).solid,
                           )}
                         />
                       </>

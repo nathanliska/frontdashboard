@@ -36,6 +36,16 @@ function invalidateCalendarEvent(eventId: string | null): void {
   calendarEventRequests.delete(eventId)
 }
 
+/**
+ * Refresh what a tag's change reaches: every held event may carry its old name or color, and which
+ * occurrences wear it is the server's to resolve.
+ */
+export function invalidateTaggedEvents(dashboardId: string | null): void {
+  calendarEventDetails.clear()
+  calendarEventRequests.clear()
+  invalidateDashboardOccurrences(dashboardId)
+}
+
 export function useCalendarOccurrences(
   windowStart: string | null,
   windowEnd: string | null,
@@ -174,6 +184,12 @@ export function handleCalendarResourceEvent(
   // The mutation path already refetched occurrences after the commit and cached the response as
   // the event's truth — this frame adds nothing, and acting on it would throw that cache away.
   if (isOwnEcho) return
+
+  if (event.event_type.startsWith('calendar.tag.')) {
+    // Nothing wears a tag that was only just created.
+    if (event.event_type !== 'calendar.tag.created') invalidateTaggedEvents(getDashboardId(event))
+    return
+  }
 
   invalidateCalendarEvent(event.entity_id)
   invalidateDashboardOccurrences(getDashboardId(event))

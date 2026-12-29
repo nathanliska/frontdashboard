@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { CalendarOccurrence } from '../../api/calendar'
 import { formatOccurrenceSpan, isMultiDayOccurrence } from '../../utils/calendar/calendarUtils'
 import { ParticipantDots } from './ParticipantDots'
+import { TagChip } from './TagMarks'
 
 export function OccurrenceCard({
   occurrence,
@@ -20,6 +21,7 @@ export function OccurrenceCard({
         <div className="min-w-0 wrap-anywhere">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm font-medium text-zinc-100">{occurrence.title}</h3>
+            {occurrence.tag && <TagChip tag={occurrence.tag} />}
             {occurrence.recurring && <EventBadge>Recurring</EventBadge>}
             {occurrence.is_exception && <EventBadge>Exception</EventBadge>}
             {isMultiDayOccurrence(occurrence) && <EventBadge>Multi-day</EventBadge>}

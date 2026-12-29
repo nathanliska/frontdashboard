@@ -206,6 +206,7 @@ export function CalendarPage() {
             timezone: DEFAULT_TIMEZONE,
             recurrence: recurrence ?? undefined,
             participants: draft.participants,
+            tag_id: draft.tagId ?? undefined,
           })
         }
       } catch {

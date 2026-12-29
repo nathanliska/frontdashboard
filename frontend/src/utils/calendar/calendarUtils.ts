@@ -161,15 +161,16 @@ export function formatCalendarOccurrenceCellTitle(
   occurrence: CalendarOccurrence,
   day: Date,
 ): string {
+  const tag = occurrence.tag ? ` · ${occurrence.tag.name}` : ''
   if (!isMultiDayOccurrence(occurrence)) {
     return `${occurrence.title}: ${formatOccurrenceTime(
       occurrence.occurrence_start,
       occurrence.occurrence_end,
       occurrence.all_day,
-    )}`
+    )}${tag}`
   }
 
-  return `${formatCalendarOccurrenceCellLabel(occurrence, day)} (${formatOccurrenceSpan(occurrence)})`
+  return `${formatCalendarOccurrenceCellLabel(occurrence, day)} (${formatOccurrenceSpan(occurrence)})${tag}`
 }
 
 export function toLocalInputValue(date: Date): string {

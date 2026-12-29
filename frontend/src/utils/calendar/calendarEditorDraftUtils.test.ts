@@ -116,6 +116,7 @@ describe('buildEventUpdateFromDraft', () => {
       recurrenceWeekdays: [],
       recurrenceEndsOn: '',
       participants: [],
+      tagId: 'tag-1',
       ...overrides,
     }
   }
@@ -125,6 +126,11 @@ describe('buildEventUpdateFromDraft', () => {
 
     expect(body.description).toBe('Bring the referral')
     expect(body.location).toBe('12 High Street')
+  })
+
+  it('sends the tag only when it changed, and null to clear it', () => {
+    expect(buildEventUpdateFromDraft(draft(), draft(), 'UTC')).not.toHaveProperty('tag_id')
+    expect(buildEventUpdateFromDraft(draft({ tagId: null }), draft(), 'UTC').tag_id).toBeNull()
   })
 
   const weekly = draft({ recurrenceMode: 'weekly', recurrenceWeekdays: [0, 2] })
