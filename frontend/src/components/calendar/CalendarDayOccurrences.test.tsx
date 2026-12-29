@@ -103,7 +103,7 @@ describe('CalendarDayOccurrences', () => {
     expect(overflow.title.split('\n')).toHaveLength(2)
   })
 
-  it('lets a narrow body give up the time, the dots and the ellipsis for the title, in CSS', () => {
+  it('lets a narrow body give up the time and the ellipsis for the title, and stack the dots, in CSS', () => {
     const withParticipant = {
       ...occurrence(0),
       participants: [{ user_id: 'user-2', display_name: 'Sam', is_member: true }],
@@ -121,9 +121,9 @@ describe('CalendarDayOccurrences', () => {
     // The body is the container every variant below answers to; jsdom cannot see the width.
     expect(pill.parentElement).toHaveClass('@container')
     expect(pill).toHaveClass('@max-[80px]:px-0.5')
-    expect(pill.querySelector('[style*="background"]')?.parentElement).toHaveClass(
-      '@max-[80px]:hidden',
-    )
+    const dots = pill.querySelector('[style*="background"]')?.parentElement
+    expect(dots).toHaveClass('@max-[80px]:flex-col')
+    expect(dots).not.toHaveClass('@max-[80px]:hidden')
     expect(screen.getByText('9AM')).toHaveClass('@max-[80px]:hidden')
     expect(pill.textContent).toBe('9AM Event 0')
     expect(screen.getByText('Event 0')).toHaveClass('@max-[80px]:text-clip', '@max-[80px]:fade-end')

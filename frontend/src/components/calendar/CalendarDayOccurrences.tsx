@@ -73,7 +73,7 @@ export function hiddenOccurrencesTitle(hidden: CalendarOccurrence[], day: Date):
  * `height` is measured by the caller rather than here, because every grid using this gives its
  * cells one shared height — so one observer on the first cell answers for the whole grid, and
  * `measureRef` is what that cell passes down. Width the body answers for itself: below 80px a
- * pill gives up its time and its dots for the title, and cuts that with a fade, not an ellipsis.
+ * pill gives up its time and stacks its dots for the title, which it cuts with a fade.
  */
 export function CalendarDayOccurrences({
   heading,
@@ -116,14 +116,15 @@ export function CalendarDayOccurrences({
               key={`${occurrence.event_id}:${occurrence.original_start}`}
               title={formatCalendarOccurrenceCellTitle(occurrence, day)}
               className={cn(
-                'flex items-center gap-1 rounded text-[11px] @max-[80px]:px-0.5',
+                'flex items-center gap-1 rounded text-[11px] @max-[80px]:gap-0.5 @max-[80px]:px-0.5',
                 pill,
                 occurrenceTint(occurrence),
               )}
             >
+              {/* Stacked, three dots cost one dot's width and still fit the 16px month pill. */}
               <ParticipantMicroDots
                 participants={occurrence.participants}
-                className="@max-[80px]:hidden"
+                className="@max-[80px]:flex-col @max-[80px]:gap-px @max-[80px]:*:size-1"
               />
               <span className="min-w-0 flex-1 truncate @max-[80px]:text-clip @max-[80px]:fade-end">
                 {prefix && <span className="@max-[80px]:hidden">{prefix} </span>}

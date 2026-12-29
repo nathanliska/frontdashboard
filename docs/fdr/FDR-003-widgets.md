@@ -1,7 +1,7 @@
 # FDR-003: Widgets
 
 **Status:** Active
-**Last reviewed:** 2026-12-27
+**Last reviewed:** 2026-12-28
 
 ## Overview
 
@@ -24,9 +24,10 @@ widget does and how a widget binds to (or creates) a resource. The grid and layo
   the selected local date and dashboard. The whole day is keyboard-accessible and exposes its date
   and event count. A cell fills every pill row it has room for; the "+N" for the rest sits on the
   date's line rather than in a row of its own, so a day never shows a count in place of an event
-  it had room to name. Below about 80px of width a pill drops its time and shows the title alone,
-  cut at the edge with a short fade rather than an ellipsis, which would cost one of the three or
-  four letters that fit; this holds on the calendar page too. The month view picks its cell layout
+  it had room to name. Below about 80px of width a pill drops its time and stacks its participant
+  dots, so the title keeps nearly all of it. The title is cut at the edge with a short fade rather
+  than an ellipsis, which would cost one of the few letters that fit; this holds on the calendar
+  page too. The month view picks its cell layout
   from the measured grid: the date has one small size that fits every cell, and only a cell too
   short for a pill under it folds into one line — date, first title, "+N" — with a dot standing in for the title where even that
   will not fit beside the count. Every week of the month stays in view at any widget size; the
