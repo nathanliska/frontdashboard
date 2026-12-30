@@ -22,7 +22,7 @@ export function OccurrenceCard({
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm font-medium text-zinc-100">{occurrence.title}</h3>
             {occurrence.tag && <TagChip tag={occurrence.tag} />}
-            {occurrence.recurring && <EventBadge>Recurring</EventBadge>}
+            {occurrence.recurring && <EventBadge>Repeats</EventBadge>}
             {occurrence.is_exception && <EventBadge>Exception</EventBadge>}
             {isMultiDayOccurrence(occurrence) && <EventBadge>Multi-day</EventBadge>}
             <ParticipantDots participants={occurrence.participants} />

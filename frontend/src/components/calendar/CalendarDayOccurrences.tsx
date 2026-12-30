@@ -4,6 +4,7 @@ import {
   calendarOccurrenceCellPrefix,
   formatCalendarOccurrenceCellLabel,
   formatCalendarOccurrenceCellTitle,
+  formatOccurrenceMarks,
 } from '../../utils/calendar/calendarUtils'
 import { tagTone } from '../../utils/calendar/tagPalette'
 import { cn } from '../../utils/shared/cn'
@@ -54,7 +55,11 @@ export function fitOccurrenceRows(
  */
 export function hiddenOccurrencesTitle(hidden: CalendarOccurrence[], day: Date): string {
   return hidden
-    .map((occurrence) => formatCalendarOccurrenceCellLabel(occurrence, day, 'compact'))
+    .map(
+      (occurrence) =>
+        formatCalendarOccurrenceCellLabel(occurrence, day, 'compact') +
+        formatOccurrenceMarks(occurrence),
+    )
     .join('\n')
 }
 

@@ -157,20 +157,26 @@ export function calendarOccurrenceCellPrefix(
   return variant === 'compact' ? 'Cont.' : 'Continues'
 }
 
+/** How hover text ends: the tag its color stands for, and whether it repeats. */
+export function formatOccurrenceMarks({ tag, recurring }: CalendarOccurrence): string {
+  return `${tag ? ` · ${tag.name}` : ''}${recurring ? ' · repeats' : ''}`
+}
+
+/** A pill's hover text: all of what it has no room to show, and what its color stands for. */
 export function formatCalendarOccurrenceCellTitle(
   occurrence: CalendarOccurrence,
   day: Date,
 ): string {
-  const tag = occurrence.tag ? ` · ${occurrence.tag.name}` : ''
+  const marks = formatOccurrenceMarks(occurrence)
   if (!isMultiDayOccurrence(occurrence)) {
     return `${occurrence.title}: ${formatOccurrenceTime(
       occurrence.occurrence_start,
       occurrence.occurrence_end,
       occurrence.all_day,
-    )}${tag}`
+    )}${marks}`
   }
 
-  return `${formatCalendarOccurrenceCellLabel(occurrence, day)} (${formatOccurrenceSpan(occurrence)})${tag}`
+  return `${formatCalendarOccurrenceCellLabel(occurrence, day)} (${formatOccurrenceSpan(occurrence)})${marks}`
 }
 
 export function toLocalInputValue(date: Date): string {

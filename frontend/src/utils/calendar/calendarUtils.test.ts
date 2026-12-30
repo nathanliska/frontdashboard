@@ -157,6 +157,13 @@ describe('calendar utils', () => {
     expect(formatCalendarOccurrenceCellTitle(occurrence, new Date(2026, 3, 10, 12))).toBe(
       'Dentist: 2:00 PM - 3:00 PM',
     )
+    const tag = { id: 'tag-1', name: 'Health', color: 'red' as const }
+    expect(
+      formatCalendarOccurrenceCellTitle(
+        { ...occurrence, tag, recurring: true },
+        new Date(2026, 3, 10, 12),
+      ),
+    ).toBe('Dentist: 2:00 PM - 3:00 PM · Health · repeats')
   })
 
   it('names the days an all-day event spans, ending on the last day it covers', () => {

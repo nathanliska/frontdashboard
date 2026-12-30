@@ -66,6 +66,29 @@ describe('AgendaWidget', () => {
     expect(screen.queryByText(/^Later /)).not.toBeInTheDocument()
   })
 
+  it('marks only the events that repeat', () => {
+    const rent = event('rent', 'Rent', todayAt(9))
+    renderWith([
+      { ...rent, occurrence: { ...rent.occurrence, recurring: true } },
+      event('dentist', 'Dentist', todayAt(10)),
+      {
+        id: 'milk',
+        type: 'reminder',
+        title: 'Buy milk',
+        dueDate: '2026-04-10',
+        listId: 'list-1',
+        listName: 'Groceries',
+        priority: null,
+        status: 'today',
+      },
+    ])
+
+    const row = (title: string) => screen.getByText(title).parentElement
+    expect(row('Rent')).toHaveTextContent('Repeats')
+    expect(row('Dentist')).not.toHaveTextContent('Repeats')
+    expect(row('Buy milk')).not.toHaveTextContent('Repeats')
+  })
+
   it('labels a multi-day event with its weekday, or Today for as long as it runs', () => {
     // A fixed clock: the labels are relative to today, and a run across midnight must not flake.
     vi.useFakeTimers({ toFake: ['Date'] })

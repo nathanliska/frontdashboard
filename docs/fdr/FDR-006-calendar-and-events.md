@@ -1,7 +1,7 @@
 # FDR-006: Calendar & Events
 
 **Status:** Active
-**Last reviewed:** 2026-12-29
+**Last reviewed:** 2026-12-30
 
 ## Overview
 
@@ -238,7 +238,9 @@ the event).
 ### 7. Color says what kind of event it is, through a shared list of tags
 
 **Decision:** The tag owns an event's color. A tag is a row belonging to the dashboard, an event
-points at no more than one, and it covers the whole series. Whether an event repeats has no color.
+points at no more than one, and it covers the whole series. Whether an event repeats has no color:
+the day list says so in a badge, day-view and agenda rows in a small icon, and month and week pills
+only on hover, since an icon there would sit on most of them and cost titles already cut short.
 **Why:** Most household events repeat, so coloring by repetition painted a whole month one color
 while bills, paydays and birthdays could only be told apart by reading them. A pill can show one
 color, hence one tag. A shared row means renaming or recoloring once restyles every event; a color

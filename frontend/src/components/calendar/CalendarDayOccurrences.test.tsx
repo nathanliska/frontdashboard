@@ -87,20 +87,21 @@ describe('CalendarDayOccurrences', () => {
     expect(screen.getByText('+3').parentElement).toBe(screen.getByText('10').parentElement)
   })
 
-  it('names the events the "+N" stands for, the only way to reach them in place', () => {
+  it('says of the events the "+N" stands for what their pills would, the only way in place', () => {
+    const tag = { id: 'tag-1', name: 'Bills', color: 'amber' as const }
     render(
       <CalendarDayOccurrences
         heading={HEADING}
-        occurrences={events}
+        occurrences={[...events.slice(0, 3), { ...occurrence(3), tag, recurring: true }]}
         day={DAY}
         height={34}
         density="month"
       />,
     )
-    const overflow = screen.getByText('+2')
-    expect(overflow.title).toContain('Event 2')
-    expect(overflow.title).toContain('Event 3')
-    expect(overflow.title.split('\n')).toHaveLength(2)
+    const lines = screen.getByText('+2').title.split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toMatch(/Event 2$/)
+    expect(lines[1]).toMatch(/Event 3 · Bills · repeats$/)
   })
 
   it('colors a pill by its tag, and names the tag on hover; repeating has no color of its own', () => {
