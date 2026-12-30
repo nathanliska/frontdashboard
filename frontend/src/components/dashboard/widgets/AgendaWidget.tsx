@@ -1,4 +1,4 @@
-import { AlertCircle, CalendarDays, CheckCircle2, Clock3, Repeat2 } from 'lucide-react'
+import { AlertCircle, CalendarDays, CheckCircle2, Clock3 } from 'lucide-react'
 import type { AgendaItem } from '../../../resources/agendaData'
 import { useAgendaItems } from '../../../resources/agendaData'
 import {
@@ -9,6 +9,7 @@ import {
 } from '../../../utils/calendar/calendarUtils'
 import { cn } from '../../../utils/shared/cn'
 import { ParticipantDots } from '../../calendar/ParticipantDots'
+import { RepeatMark } from '../../calendar/RepeatMark'
 import { TagEdge } from '../../calendar/TagMarks'
 import { WidgetErrorState } from '../WidgetErrorState'
 
@@ -110,9 +111,7 @@ function AgendaRow({ item }: { item: AgendaItem }) {
           <p className="truncate text-xs font-medium text-zinc-100">{item.title}</p>
           <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-500">
             <span className="truncate">{formatAgendaMeta(item)}</span>
-            {item.type === 'event' && item.occurrence.recurring && (
-              <Repeat2 size={10} className="shrink-0 text-zinc-400" />
-            )}
+            {item.type === 'event' && item.occurrence.recurring && <RepeatMark />}
             {item.type === 'event' && (
               <ParticipantDots participants={item.occurrence.participants} size="xs" />
             )}

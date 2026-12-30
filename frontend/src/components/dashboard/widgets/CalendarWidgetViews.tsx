@@ -27,6 +27,7 @@ import {
 } from '../../calendar/CalendarDayOccurrences'
 import { dayCellTone } from '../../calendar/dayCellTone'
 import { ParticipantDots } from '../../calendar/ParticipantDots'
+import { RepeatMark } from '../../calendar/RepeatMark'
 import { TagEdge } from '../../calendar/TagMarks'
 import { type CalendarWidgetView, WidgetViewTabs } from './CalendarWidgetViewTabs'
 
@@ -71,6 +72,7 @@ export const DayCalendarWidget = memo(function DayCalendarWidget({
                 <div className="mt-1 flex items-center gap-1.5 text-[11px] text-zinc-500">
                   <Clock3 size={11} className="shrink-0" />
                   <span className="truncate">{formatOccurrenceSpan(occurrence)}</span>
+                  {occurrence.recurring && <RepeatMark />}
                 </div>
               </div>
             </article>

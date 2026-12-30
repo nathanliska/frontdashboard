@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeOccurrence } from '../../../test/fixtures'
 import { stubResizeObserver } from '../../../test/resizeObserver'
 import { dateKey } from '../../../utils/calendar/calendarUtils'
-import { MonthCalendarWidget, monthCellIsOneLine, WeekCalendarWidget } from './CalendarWidgetViews'
+import {
+  DayCalendarWidget,
+  MonthCalendarWidget,
+  monthCellIsOneLine,
+  WeekCalendarWidget,
+} from './CalendarWidgetViews'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -44,6 +49,21 @@ it.each(['week', 'month', 'line'] as const)(
     expect(link).toHaveFocus()
   },
 )
+
+it('marks only the events that repeat in the day view', () => {
+  render(
+    <DayCalendarWidget
+      day={new Date(2026, 3, 10)}
+      occurrences={[
+        makeOccurrence({ event_id: 'rent', title: 'Rent', recurring: true }),
+        makeOccurrence({ event_id: 'dentist', title: 'Dentist' }),
+      ]}
+    />,
+  )
+  const [rent, dentist] = screen.getAllByRole('article')
+  expect(within(rent).getByText('Repeats')).toBeInTheDocument()
+  expect(within(dentist).queryByText('Repeats')).not.toBeInTheDocument()
+})
 
 it('folds a day too short for a pill into one line naming its first event', () => {
   // One week row: the whole grid is one cell, too short for a date over a pill.
