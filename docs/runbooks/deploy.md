@@ -69,8 +69,8 @@ Then from outside, over HTTPS: the document served `no-cache`, the bundle it nam
 ## Rolling back
 
 [rollback.md](rollback.md). Pin the previous `:<short-sha>` in the prod compose and update the
-stack — and read the migration warning there first, because an image rollback does not undo a
-migration.
+stack — and read the migration warning there first, because after a migration the
+previous build will not start until the database version is reset.
 
 ## Cloudflare
 

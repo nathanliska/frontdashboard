@@ -13,7 +13,7 @@
 <!-- Delete what does not apply, and the whole section if only the first line survives. -->
 
 - No behavior change for existing clients.
-- Migration included — additive, so an image rollback is still safe.
+- Migration included — additive: an image rollback keeps the data, after resetting the database version.
 - Migration included — it rewrites existing rows, so an image rollback is not safe on its own.
 - Migration included — destructive, so it is not.
 - API contract regenerated (`make contracts`) and committed.
