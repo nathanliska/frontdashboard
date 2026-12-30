@@ -4,7 +4,7 @@ Revision ID: i4k6m8o0q2s4
 Revises: h3j5l7n9p1s3
 Create Date: 2026-12-28
 
-Additive: a new table and a nullable column, so an image rollback is safe.
+Additive: a new table and a nullable column. See docs/runbooks/rollback.md to roll back past it.
 """
 
 from __future__ import annotations

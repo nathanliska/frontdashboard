@@ -27,6 +27,9 @@ Accepts plain `.sql`, gzipped `.sql.gz`, and `pg_dump` custom format.
 
 ## Restoring for real
 
+`<db-container>` is the Postgres container the backend's `DATABASE_URL` points at, and the user and
+database names are the ones in that URL. This repo's compose files do not define it.
+
 1. **Stop the backend.** Not the database — the backend, so nothing writes mid-restore.
 
    ```sh
@@ -44,7 +47,7 @@ Accepts plain `.sql`, gzipped `.sql.gz`, and `pg_dump` custom format.
 
    ```sh
    BACKUP_DIR=/path/to/host/backups   # the host's backup share
-   docker exec frontdashboard-db pg_dump -U frontdashboard -d frontdashboard \
+   docker exec <db-container> pg_dump -U <user> -d <database> \
      > "$BACKUP_DIR/pre-restore-$(date +%Y%m%d-%H%M%S).sql"
    ```
 
@@ -52,9 +55,9 @@ Accepts plain `.sql`, gzipped `.sql.gz`, and `pg_dump` custom format.
    you cannot drop a database you are connected to.
 
    ```sh
-   docker exec frontdashboard-db psql -U frontdashboard -d postgres \
-     -c "DROP DATABASE frontdashboard WITH (FORCE);" -c "CREATE DATABASE frontdashboard;"
-   docker exec -i frontdashboard-db psql -U frontdashboard -d frontdashboard < dump.sql
+   docker exec <db-container> psql -U <user> -d postgres \
+     -c "DROP DATABASE <database> WITH (FORCE);" -c "CREATE DATABASE <database>;"
+   docker exec -i <db-container> psql -U <user> -d <database> < dump.sql
    ```
 
    **Never `docker compose down -v`** to get a clean slate — that destroys the volume. Target the

@@ -137,8 +137,8 @@ the previous title and body in place, which reads exactly like never having run 
 ## Migrations
 
 A migration in the branch means the deploy is not reversible by rolling the image back. Say so
-under **Compatibility**, and say whether it is additive (safe) or destructive (not) — see
-[rollback.md](../../../docs/runbooks/rollback.md).
+under **Compatibility**, and say whether it is additive (safe once the database version is reset) or
+destructive (not) — see [rollback.md](../../../docs/runbooks/rollback.md).
 
 ## Before asking for a merge
 

@@ -1,7 +1,8 @@
 # Runbook: Rolling Back a Deploy
 
 For when a deploy shipped something broken and the fastest fix is the previous build. This is an
-image swap — it does **not** undo a migration. Read the migration warning before running it.
+image swap — it does **not** undo a migration, and after one the old build needs a step first. Read
+[the migration warning](#the-migration-warning) before running it.
 
 ## What makes this possible
 
@@ -38,35 +39,77 @@ has no target and still has to be rebuilt from its commit.
    answers `200 text/javascript`, `/api/health/ready` answers `200`.
 
 5. **Un-pin once fixed.** Put the tag back to `latest` when the fix ships, or the next deploy will
-   appear to do nothing.
+   appear to do nothing. If you reset the database version, set it back first.
 
 ## The migration warning
 
-**Rolling the image back does not roll the database back.** The backend runs `alembic upgrade head`
-at startup, so if the bad deploy applied a migration, the database is now *ahead* of the code you
-just rolled back to.
-
-- If the migration was **additive** (new nullable column, new table, or a trigger discarding only
-  writes older code never relied on), older code ignores it and the rollback is safe. This is the
-  common case.
-- If it **rewrote existing rows** — rescaled a coordinate, renormalized a value — the schema still
-  matches but the *data* no longer means what the old code reads it as, and it will reject or
-  misdraw rows it wrote itself. Rolling the image back alone leaves that. Read the migration's
-  `downgrade` before trusting it: one written for a lossy transform says so.
-- If it **dropped or renamed** something the old code reads, the old code will fail against the new
-  schema. Rolling back makes things worse, not better.
-
-Check what the bad deploy migrated before rolling back:
+**Rolling the image back does not roll the database back, and the old build will not start against
+a newer database.** Its startup `alembic upgrade head` exits with `Can't locate revision identified
+by …` when the database names a migration it does not contain. That holds for every migration, however
+harmless, so look before touching the image:
 
 ```sh
-docker exec frontdashboard-db psql -U frontdashboard -d frontdashboard \
-  -c "SELECT version_num FROM alembic_version;"
-git log --oneline -- backend/alembic/versions/
+git diff --name-only --diff-filter=A <old-sha> <bad-sha> -- backend/alembic/versions/
 ```
 
-If a destructive migration is involved, the honest path is forward — fix and deploy again — or a
-restore, which is [its own runbook](database-restore.md). `alembic downgrade` exists but is not
-rehearsed here, and an unrehearsed downgrade during an outage is not a plan.
+Nothing listed: there is no migration to deal with. Otherwise read each one, because what it did
+decides the way back.
+
+- **Additive** (new nullable column, new table, or a trigger discarding only writes older code never
+  relied on). The common case, and safe: the old code ignores what it does not know. Reset the
+  version as below, then roll back.
+- **Rewrote existing rows** — rescaled a coordinate, renormalized a value. The old build starts once
+  the version is reset, but the *data* no longer means what it reads it as, and it will reject or
+  misdraw rows it wrote itself. Go forward instead.
+- **Dropped or renamed** something the old code reads. The old code will fail against the new schema.
+  Rolling back makes things worse, not better.
+
+For the last two the honest path is forward — fix and deploy again — or a restore, which is
+[its own runbook](database-restore.md).
+
+### Resetting the version, for an additive migration
+
+This changes only the number the database reports. The new tables and columns stay, and so does
+everything people put in them.
+
+`<db-container>` is the Postgres container the backend's `DATABASE_URL` points at, and the user and
+database names are the ones in that URL. This repo's compose files do not define it.
+
+1. **Stop the backend.** It re-runs its migrations on every start, so a crash-looping one could move
+   the version forward again after you reset it. Updating the stack starts the old build.
+
+   ```sh
+   docker stop frontdashboard-backend
+   ```
+
+2. **Read the current version**, and note it:
+
+   ```sh
+   docker exec <db-container> psql -U <user> -d <database> \
+     -c "SELECT version_num FROM alembic_version;"
+   ```
+
+   If it is not the `revision` of any file listed above, the migration never applied. Leave the
+   version alone, now and when un-pinning, and just roll back.
+
+3. **Set the old one**, then go back to [the rollback](#roll-back) and update the stack. It is the
+   `down_revision` that is not itself the `revision` of another listed file; the list is not in
+   migration order.
+
+   ```sh
+   docker exec <db-container> psql -U <user> -d <database> \
+     -c "UPDATE alembic_version SET version_num = '<old-revision>' WHERE version_num = '<noted-revision>';"
+   ```
+
+   It should answer `UPDATE 1`. On `UPDATE 0` nothing changed: the version is not the one you noted,
+   so read it again.
+
+4. **Set the noted one back** with the two revisions swapped, just before un-pinning. Skipped, the
+   fixed build re-runs the migration and exits on `already exists`, having changed nothing. The fix
+   has to keep the migration file: if it was reverted away, leave the old revision set.
+
+`alembic downgrade` also lets the old build start, but it drops the new tables and columns with
+their contents, so it is not the way to do this.
 
 ## Cloudflare
 
