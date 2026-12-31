@@ -88,7 +88,8 @@ it('renames an all-day event without sending its schedule', async () => {
   showHome(true)
   renderPage()
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Edit event' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Field trip' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit event' }))
   fireEvent.change(await screen.findByRole('textbox', { name: 'Event title' }), {
     target: { value: 'Museum trip' },
   })
@@ -109,9 +110,14 @@ it('shows a viewer the events with no way to add, edit or delete them', async ()
 
   expect(await screen.findByRole('heading', { name: 'Field trip' })).toBeInTheDocument()
   expect(screen.getByText('View only')).toBeInTheDocument()
-  for (const name of ['Add event', 'Edit event', 'Delete event']) {
+  expect(screen.queryByRole('button', { name: 'Add event' })).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Field trip' }))
+  expect(screen.getByRole('dialog', { name: 'Event details' })).toBeInTheDocument()
+  for (const name of ['Edit event', 'Delete event']) {
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
   }
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }))
 
   fireEvent.click(screen.getByRole('button', { name: 'Trash' }))
   expect(await screen.findByText('Old event')).toBeInTheDocument()

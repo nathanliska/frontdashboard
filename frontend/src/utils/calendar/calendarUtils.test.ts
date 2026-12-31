@@ -4,6 +4,7 @@ import {
   calendarOccurrenceCellPrefix,
   calendarWindow,
   dateKey,
+  describeOccurrenceWhen,
   formatCalendarOccurrenceCellLabel,
   formatCalendarOccurrenceCellTitle,
   formatOccurrenceSpan,
@@ -16,6 +17,23 @@ import {
 } from './calendarUtils'
 
 describe('calendar utils', () => {
+  it('writes out the days an occurrence covers and how long it runs', () => {
+    // Spans the US clock change on March 8, where counting hours would lose a day.
+    const allDay = makeForeignAllDay('2026-03-07', '2026-03-09')
+    expect(describeOccurrenceWhen(allDay)).toEqual({
+      days: 'Saturday, March 7 to Monday, March 9',
+      time: 'All day · 3 days',
+    })
+    const overnight = makeOccurrence({
+      occurrence_start: new Date(2026, 3, 15, 22).toISOString(),
+      occurrence_end: new Date(2026, 3, 16, 6, 30).toISOString(),
+    })
+    expect(describeOccurrenceWhen(overnight)).toEqual({
+      days: 'Wednesday, April 15 to Thursday, April 16',
+      time: '10:00 PM - 6:30 AM · 8 hr 30 min',
+    })
+  })
+
   it('starts weeks on sunday', () => {
     // April 15 2026 is a Wednesday; previous Sunday is April 12
     const weekStart = startOfWeek(new Date(2026, 3, 15, 12))

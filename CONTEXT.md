@@ -104,6 +104,8 @@ _Last updated: 2026-12-22_
 **Calendar** — [FDR-006](docs/fdr/FDR-006-calendar-and-events.md)
 - Day/week/month views; a full event editor with weekly recurrence, all-day, timezones, and
   per-occurrence overrides and cancellation.
+- **Event details**: the Calendar page's day list is short cards; pressing one opens the notes, repeat
+  pattern and people in full, with Edit and Delete for those who may.
 - Occurrences are expanded over a required window (max 366 days), which is a SQL predicate: a
   finished or not-yet-started series never reaches Python, though one bounded by `count` alone
   still loads. Expansion is budgeted twice: a single event past the budget is left out and

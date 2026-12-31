@@ -205,6 +205,30 @@ describe('calendarData', () => {
     expect(apiGetEvent).toHaveBeenCalledTimes(2)
   })
 
+  it('does not keep an event whose read an edit elsewhere overtook', async () => {
+    const slow = deferred<ReturnType<typeof makeEvent>>()
+    apiGetEvent
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValueOnce(makeEvent({ title: 'Edited elsewhere' }))
+
+    const overtaken = getCalendarEvent('event-1')
+    handleCalendarResourceEvent({
+      event_id: 1,
+      event_type: 'calendar.event.updated',
+      entity_type: 'calendar_event',
+      entity_id: 'event-1',
+      entity_version: 2,
+      actor_id: 'other-user',
+      actor_display_name: 'Other User',
+      payload: { dashboard_id: 'dash-1' },
+      created_at: '2026-04-05T00:00:01Z',
+    })
+    slow.resolve(makeEvent({ title: 'Before the edit' }))
+    await overtaken
+
+    expect((await getCalendarEvent('event-1')).title).toBe('Edited elsewhere')
+  })
+
   it('suppresses the echo of an own update: no refetch, caches kept', async () => {
     useAuthStore.setState({ user: { id: 'user-1' } } as never)
     apiListOccurrences.mockResolvedValue([makeOccurrence()])
