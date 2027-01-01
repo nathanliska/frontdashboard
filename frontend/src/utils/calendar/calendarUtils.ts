@@ -1,4 +1,5 @@
 import type { CalendarOccurrence } from '../../api/calendar'
+import { formatDuration, getDurationMinutes } from './calendarEditorDurationUtils'
 
 export const DEFAULT_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
@@ -106,6 +107,28 @@ export function formatOccurrenceSpan(occurrence: CalendarOccurrence): string {
     return `${formatCalendarDay(first)} - ${formatCalendarDay(last)}`
   }
   return `${DATE_TIME_FORMAT.format(new Date(start))} - ${DATE_TIME_FORMAT.format(new Date(end))}`
+}
+
+/** An occurrence's days written out, and under them its hours and how long it runs. */
+export function describeOccurrenceWhen(occurrence: CalendarOccurrence): {
+  days: string
+  time: string
+} {
+  const { occurrence_start: start, occurrence_end: end, all_day: allDay } = occurrence
+  const first = parseCalendarDay(occurrenceDays(occurrence).first)
+  const last = parseCalendarDay(occurrenceDays(occurrence).last)
+  const multiDay = isMultiDayOccurrence(occurrence)
+  const days = multiDay
+    ? `${formatHeadingDate(first)} to ${formatHeadingDate(last)}`
+    : formatHeadingDate(first)
+  if (allDay) {
+    // Counted in days, since one that holds a clock change isn't 24 hours long.
+    const count = Math.round((last.getTime() - first.getTime()) / 86_400_000) + 1
+    return { days, time: multiDay ? `All day · ${formatDuration(count * 60 * 24)}` : 'All day' }
+  }
+  const minutes = getDurationMinutes(start, end)
+  const duration = minutes ? ` · ${formatDuration(minutes)}` : ''
+  return { days, time: `${formatOccurrenceTime(start, end, false)}${duration}` }
 }
 
 type CalendarOccurrenceCellLabelVariant = 'full' | 'compact'

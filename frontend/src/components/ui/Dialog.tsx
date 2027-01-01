@@ -1,6 +1,6 @@
 import * as RadixDialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { cn } from '../../utils/shared/cn'
 
 /** Where the panel sits. `sheet` docks it to the bottom edge below `sm` and centres it above.
@@ -19,8 +19,8 @@ const PLACEMENT = {
 
 /** The one modal shell, on Radix Dialog.
  *
- * Radix owns the focus trap, scroll lock, Escape, hiding the page behind it and restoring focus;
- * this wrapper owns the house style. A hand-rolled overlay does not trap focus, so Tab walks out
+ * Radix owns the focus trap, scroll lock, Escape and hiding the page behind it; this wrapper owns
+ * the house style and handing focus back. A hand-rolled overlay does not trap focus, so Tab walks out
  * into the page behind it. Render conditionally (`{open && <Dialog …>}`).
  *
  * `onEscape` exists for modals with internal steps (AddWidget: Escape first backs out of a step,
@@ -48,6 +48,10 @@ export function Dialog({
   hideHeader?: boolean
   placement?: keyof typeof PLACEMENT
 }) {
+  // Read while rendering, before Radix moves focus inside. It hands focus back only to a Trigger of
+  // its own, and these dialogs are opened by page state instead.
+  const [opener] = useState(() => document.activeElement)
+
   return (
     <RadixDialog.Root
       open
@@ -59,6 +63,12 @@ export function Dialog({
         <RadixDialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
         <RadixDialog.Content
           aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            // Unless something took it first: a dialog that replaced this one, say.
+            if (document.activeElement !== document.body) return
+            if (opener instanceof HTMLElement) opener.focus({ preventScroll: true })
+          }}
           onEscapeKeyDown={
             onEscape
               ? (event) => {

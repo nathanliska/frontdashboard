@@ -49,6 +49,8 @@ in the abstract) are not defined here.
 
 **Occurrence** — A single materialized instance of a recurring event, within a bounded expansion window (max 366 days). Can be individually overridden or cancelled. See [FDR-006](fdr/FDR-006-calendar-and-events.md).
 
+**Event details** — The read-only panel a card on the Calendar page opens, with an event's full notes, how it repeats, and **Edit** and **Delete** for those who may. Not a "viewer", which is a person's role. See [FDR-006](fdr/FDR-006-calendar-and-events.md).
+
 **Override / Cancellation** — A per-occurrence edit or removal that doesn't detach the series. See [FDR-006](fdr/FDR-006-calendar-and-events.md).
 
 **Notification** — An in-app inbox message about something affecting the user (a share, an access change). See [FDR-007](fdr/FDR-007-notifications-and-activity.md).

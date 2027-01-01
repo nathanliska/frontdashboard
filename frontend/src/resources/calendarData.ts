@@ -68,6 +68,7 @@ export async function createCalendarEvent(input: CreateCalendarEventInput): Prom
   }
 }
 
+/** One event with its repeat rule. Raises when the read fails; saying so is the caller's to do. */
 export async function getCalendarEvent(eventId: string): Promise<CalendarEvent> {
   const existingEvent = calendarEventDetails.get(eventId)
   if (existingEvent) {
@@ -79,22 +80,17 @@ export async function getCalendarEvent(eventId: string): Promise<CalendarEvent> 
     return inFlightRequest
   }
 
-  try {
-    const request = apiGetEvent(eventId)
-      .then((event) => {
-        calendarEventDetails.set(eventId, event)
-        return event
-      })
-      .finally(() => {
-        calendarEventRequests.delete(eventId)
-      })
-    calendarEventRequests.set(eventId, request)
-    return await request
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to load event.'
-    toast.error(message)
-    throw error
-  }
+  const request = apiGetEvent(eventId)
+    .then((event) => {
+      // Dropped while in flight means an edit overtook it: keeping it would let a save undo that.
+      if (calendarEventRequests.get(eventId) === request) calendarEventDetails.set(eventId, event)
+      return event
+    })
+    .finally(() => {
+      if (calendarEventRequests.get(eventId) === request) calendarEventRequests.delete(eventId)
+    })
+  calendarEventRequests.set(eventId, request)
+  return request
 }
 
 export async function updateCalendarEvent(

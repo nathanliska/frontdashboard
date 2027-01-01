@@ -9,6 +9,7 @@ import { CalendarEditor } from '../components/calendar/CalendarEditor'
 import { CalendarEditorDialog } from '../components/calendar/CalendarEditorDialog'
 import { CalendarTrashPanel } from '../components/calendar/CalendarTrashPanel'
 import { dayCellTone } from '../components/calendar/dayCellTone'
+import { EventDetailsDialog } from '../components/calendar/EventDetailsDialog'
 import { OccurrenceCard } from '../components/calendar/OccurrenceCard'
 import { PAGE_HEADER_RESERVE } from '../components/layout/pageHeaderReserve'
 import { DashboardSelect } from '../components/ui/DashboardSelect'
@@ -25,6 +26,7 @@ import {
 } from '../resources/calendarData'
 import { confirm } from '../stores/confirm'
 import { useDashboardStore } from '../stores/dashboard'
+import { toast } from '../stores/toast'
 import {
   buildEventUpdateFromDraft,
   buildScheduleFromDraft,
@@ -72,6 +74,7 @@ export function CalendarPage() {
   const [editorSession, setEditorSession] = useState<CalendarEditorSession | null>(null)
   const [editorLoading, setEditorLoading] = useState(false)
   const editorRequestId = useRef(0)
+  const [detailsKey, setDetailsKey] = useState<string | null>(null)
   const [showTrash, setShowTrash] = useState(false)
   const requestedDate = searchParams.get('date')
   const [dateBase, setDateBase] = useState(requestedDate)
@@ -113,6 +116,12 @@ export function CalendarPage() {
     () => occurrencesForDate(occurrences, selectedDate),
     [occurrences, selectedDate],
   )
+  // Read back from the listing, so an edit made elsewhere shows here and a delete closes it.
+  const detailsOccurrence = detailsKey
+    ? occurrences.find((occurrence) => occurrenceKey(occurrence) === detailsKey)
+    : undefined
+  // Forgotten rather than left unmatched, or undoing the delete would open the details again.
+  if (detailsKey && !detailsOccurrence) setDetailsKey(null)
   const today = useLocalToday()
   const activeDashboard = useMemo<DashboardContext | null>(() => {
     const summary = dashboards.find((d) => d.id === effectiveActiveDashboardId)
@@ -177,10 +186,22 @@ export function CalendarPage() {
         initialDraft: createCalendarEditorDraftFromEvent(event),
         initialParticipants: event.participants,
       })
-    } catch {
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to load event.')
       if (editorRequestId.current !== requestId) return
       setEditorLoading(false)
       setEditorSession(null)
+    }
+  }
+
+  async function confirmDelete(occurrence: CalendarOccurrence) {
+    const label = occurrence.recurring ? 'Delete this entire series?' : 'Delete this event?'
+    if (!(await confirm(label))) return
+    setDetailsKey(null)
+    try {
+      await deleteCalendarEvent(occurrence.event_id, effectiveActiveDashboardId)
+    } catch {
+      // The resource already said so in a toast, and the event is still on the calendar.
     }
   }
 
@@ -433,31 +454,20 @@ export function CalendarPage() {
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4">
+          {/* Keyed so another day, or the trash, opens at its top instead of where this one was. */}
+          <div
+            key={showTrash ? 'trash' : dateKey(selectedDate)}
+            className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4"
+          >
             {showTrash ? (
               <CalendarTrashPanel dashboardId={effectiveActiveDashboardId} canEdit={canEdit} />
             ) : selectedOccurrences.length > 0 ? (
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {selectedOccurrences.map((occurrence) => (
                   <OccurrenceCard
-                    key={`${occurrence.event_id}:${occurrence.original_start}`}
+                    key={occurrenceKey(occurrence)}
                     occurrence={occurrence}
-                    onEdit={canEdit ? () => void openEditEditor(occurrence.event_id) : undefined}
-                    onDelete={
-                      canEdit
-                        ? async () => {
-                            const label = occurrence.recurring
-                              ? 'Delete this entire series?'
-                              : 'Delete this event?'
-                            if (await confirm(label)) {
-                              void deleteCalendarEvent(
-                                occurrence.event_id,
-                                effectiveActiveDashboardId,
-                              )
-                            }
-                          }
-                        : undefined
-                    }
+                    onOpen={() => setDetailsKey(occurrenceKey(occurrence))}
                   />
                 ))}
               </div>
@@ -467,6 +477,22 @@ export function CalendarPage() {
           </div>
         </section>
       </div>
+
+      {detailsOccurrence && (
+        <EventDetailsDialog
+          occurrence={detailsOccurrence}
+          onClose={() => setDetailsKey(null)}
+          onEdit={
+            canEdit
+              ? () => {
+                  setDetailsKey(null)
+                  void openEditEditor(detailsOccurrence.event_id)
+                }
+              : undefined
+          }
+          onDelete={canEdit ? () => void confirmDelete(detailsOccurrence) : undefined}
+        />
+      )}
 
       {(editorLoading || editorSession) && (
         <CalendarEditorDialog
@@ -492,6 +518,10 @@ export function CalendarPage() {
       )}
     </div>
   )
+}
+
+function occurrenceKey(occurrence: CalendarOccurrence): string {
+  return `${occurrence.event_id}:${occurrence.original_start}`
 }
 
 function CalendarEditorLoading() {

@@ -1,7 +1,7 @@
 # FDR-006: Calendar & Events
 
 **Status:** Active
-**Last reviewed:** 2026-12-30
+**Last reviewed:** 2026-12-31
 
 ## Overview
 
@@ -32,6 +32,15 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
   dashboard, rather than returning a calendar with events missing from it, and counts the refusal
   (`frontdashboard_calendar_listing_refusals_total`).
 - **Views.** Day, week, and month.
+- **Day list and event details.** On the Calendar page the picked day lists its events as cards of
+  one height: title, tag, time, an icon if it repeats and another if it has notes, place (only a pin
+  where the card is narrow), and participants. Picking another day starts its list at the top.
+  Pressing a card opens the event details, a bottom sheet on a phone and a centred panel on a wider
+  screen: the days and hours written out, how it repeats, place, participants by name, and the notes
+  in full. **Edit** and **Delete** are there, for people who can edit, and say "series" when that is
+  what they act on. The details follow the calendar, so an edit made elsewhere shows in them, and
+  they close if the event is deleted or this occurrence moves. An occurrence edited on its own says
+  that its date was changed.
 - **Event editor.** A bottom sheet on a phone and a narrow centred panel on a wider screen, top to
   bottom: title; a date with an All day switch beside it; start and end times; a Repeat row that
   reads "Every [N] [weeks]" once repeating, a Su–Sa weekday row for weekly, and an end of Never or a
@@ -41,8 +50,8 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
   footer that stays pinned while the sheet scrolls. It is a real dialog: Escape closes it, Tab stays
   within it, the page behind neither scrolls nor reaches assistive technology, and focus opens in
   the title field rather than on the close button. An existing event on a touch screen is the
-  exception: there it is likely opened to read, and a focused title would raise the keyboard over
-  half the sheet.
+  exception: there a focused title would raise the keyboard over half the sheet, whichever field the
+  edit is for.
 - **An edit keeps the schedule it didn't touch.** Saving sends the times, all-day flag, repeat rule
   and timezone only when one of those fields changed, so renaming an event from another timezone
   sends none of them. A change to any of them saves the schedule in the editor's timezone.
@@ -239,8 +248,8 @@ the event).
 
 **Decision:** The tag owns an event's color. A tag is a row belonging to the dashboard, an event
 points at no more than one, and it covers the whole series. Whether an event repeats has no color:
-the day list says so in a badge, day-view and agenda rows in a small icon, and month and week pills
-only on hover, since an icon there would sit on most of them and cost titles already cut short.
+day-list cards, day-view and agenda rows say so in a small icon, and month and week pills only on
+hover, since an icon there would sit on most of them and cost titles already cut short.
 **Why:** Most household events repeat, so coloring by repetition painted a whole month one color
 while bills, paydays and birthdays could only be told apart by reading them. A pill can show one
 color, hence one tag. A shared row means renaming or recoloring once restyles every event; a color
@@ -261,12 +270,25 @@ Creating an event is refused once the creator holds the configured ceiling, or o
 does. Trashed events count until the reaper purges them ([ADR-020](../adr/ADR-020-resource-quotas.md));
 editing and deleting are never gated.
 
+### 9. The day list is an index; the details hold the rest
+
+**Decision:** A card shows what tells one event from another and never grows with its content.
+Everything else, editing and deleting included, is one press away in the event details.
+**Why:** A card that prints its notes lets one event with a long list in them push the rest of the
+day off the screen. People's full names and the repeat pattern have no room on a card, and the
+editor, the other place they show, is closed to a viewer.
+**Tradeoff:** Editing and deleting each take one press more. How a series repeats is on the event
+rather than its occurrences, so the details read it when they open; until it arrives, or if it
+can't be read, they say only "Repeats". The pattern names weekdays in the event's own timezone, as
+the editor does, so for a timed event far from the viewer's zone they can differ from the date
+shown above them. The agenda and the calendar widget do not open the details.
+
 ## Access
 
 Events inherit access from the dashboard they belong to (owner / editor / viewer). Their own
 `/shares` endpoints are 409 stubs. See [FDR-004](FDR-004-sharing-and-access.md).
 
-A viewer sees the calendar with no **Add event**, no edit or delete on an event, and the trash
+A viewer sees the calendar with no **Add event**, no edit or delete in the event details, and the trash
 without its actions; the panel says **View only**. Until the dashboard's role is known the page
 offers no edits. An editor already open when access is withdrawn stays open; the server refuses
 its save.

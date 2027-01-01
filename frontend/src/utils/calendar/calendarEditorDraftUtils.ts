@@ -188,6 +188,17 @@ export function formatRecurrenceSummary(
   return endsOn ? `${cadence} until ${formatEndDateLabel(endsOn)}` : cadence
 }
 
+/** How a series repeats, in the editor's own words; '' for an event that doesn't. */
+export function describeRecurrence(event: CalendarEvent): string {
+  const draft = createCalendarEditorDraftFromEvent(event)
+  return formatRecurrenceSummary(
+    draft.recurrenceMode,
+    Number(draft.recurrenceInterval),
+    draft.recurrenceWeekdays,
+    draft.recurrenceEndsOn,
+  )
+}
+
 function getInitialWeeklySelection(startsAt: string, recurrence: RecurrenceRule | null): number[] {
   if (recurrence?.frequency === 'weekly' && recurrence.by_weekday?.length) {
     return [...new Set(recurrence.by_weekday)].sort((a, b) => a - b)

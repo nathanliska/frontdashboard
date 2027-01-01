@@ -67,7 +67,7 @@ export const CalendarEditor = memo(function CalendarEditor({
   const pendingFocus = useRef<FocusTarget | null>(null)
 
   // Radix would otherwise land on the close button, the first tabbable in the panel. Not for a touch
-  // screen opening an existing event: the caret raises the keyboard over a sheet opened to read.
+  // screen opening an existing event: the keyboard would cover half the sheet, whatever the edit.
   useEffect(() => {
     if (mode === 'edit' && window.matchMedia?.('(pointer: coarse)').matches) return
     titleRef.current?.focus()
