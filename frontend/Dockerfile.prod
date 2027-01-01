@@ -17,7 +17,7 @@ RUN cp /usr/bin/caddy /caddy
 
 # Alpine, not the caddy image, so that binary ships once rather than twice. Caddy is static; mailcap
 # (76 kB) covers the types Go's builtin table lacks — fonts, .webmanifest — as the caddy image does.
-FROM alpine:3.24
+FROM alpine:3.25
 
 # CI stamps source and revision at build; these statics complete the OCI set for any builder.
 LABEL org.opencontainers.image.source="https://github.com/nathanliska/frontdashboard" \
