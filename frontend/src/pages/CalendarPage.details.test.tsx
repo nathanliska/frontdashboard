@@ -94,7 +94,8 @@ it('still says a series repeats when its pattern cannot be read, without an erro
   expect(useToastStore.getState().toasts).toEqual([])
 
   // Editing needs the event, so there the same failure is reported.
-  fireEvent.click(details.getByRole('button', { name: 'Edit series' }))
+  fireEvent.click(details.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Every date/ }))
   await waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1))
 })
 
@@ -130,7 +131,8 @@ it('leaves focus with the editor that replaced the details', async () => {
   await openLesson()
   const refocus = vi.spyOn(card, 'focus')
 
-  fireEvent.click(screen.getByRole('button', { name: 'Edit series' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+  fireEvent.click(screen.getByRole('button', { name: /^Every date/ }))
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Event title' })).toHaveFocus())
   // Radix hands focus back a task after the dialog goes.
   await new Promise((resolve) => setTimeout(resolve))

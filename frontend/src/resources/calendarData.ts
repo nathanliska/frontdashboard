@@ -5,12 +5,20 @@ import {
   apiPurgeEvent,
   apiRestoreEvent,
   apiUpdateEvent,
+  apiUpdateOccurrence,
   type CalendarEvent,
+  type CalendarOccurrence,
   type CreateCalendarEventInput,
   type UpdateCalendarEventInput,
 } from '../api/calendar'
+import type { CalendarOccurrenceUpdate } from '../api/generated/contract'
+import { ApiError } from '../api/http'
 import type { ResourceEvent, SseEvent } from '../hooks/useSSE'
 import { toast } from '../stores/toast'
+import {
+  buildOccurrenceUpdate,
+  createDraftFromOccurrence,
+} from '../utils/calendar/calendarEditorDraftUtils'
 import {
   invalidateAllOccurrences,
   invalidateOccurrences,
@@ -93,6 +101,12 @@ export async function getCalendarEvent(eventId: string): Promise<CalendarEvent> 
   return request
 }
 
+/** Whether a series edit was refused until someone agrees to lose the dates changed on their own. */
+export function losesChangedDates(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status === 409
+}
+
+/** Save an event. Raises when refused; `losesChangedDates` is the caller's to ask about, unsaid. */
 export async function updateCalendarEvent(
   eventId: string,
   input: UpdateCalendarEventInput,
@@ -104,10 +118,66 @@ export async function updateCalendarEvent(
     toast.success('Event updated.')
     return event
   } catch (error) {
+    if (losesChangedDates(error)) throw error
     const message = error instanceof Error ? error.message : 'Failed to update event.'
     toast.error(message)
     throw error
   }
+}
+
+/** Change one date of a series; `input` is the whole of what sets it apart. Raises when refused. */
+export async function updateCalendarOccurrence(
+  eventId: string,
+  dashboardId: string | null,
+  input: CalendarOccurrenceUpdate,
+  done: Parameters<typeof toast.success> = ['Date updated.'],
+): Promise<void> {
+  try {
+    await apiUpdateOccurrence(eventId, input)
+    // The series itself is unchanged; where its dates fall is the server's to work out.
+    invalidateDashboardOccurrences(dashboardId)
+    toast.success(...done)
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : 'Failed to update this date.')
+    throw error
+  }
+}
+
+/** Take one date out of its series. Undo puts it back as it was, its own changes included. */
+export async function skipCalendarOccurrence(
+  occurrence: CalendarOccurrence,
+  dashboardId: string | null,
+): Promise<void> {
+  const { event_id: eventId, original_start: occurrenceStart } = occurrence
+  const skip = { occurrence_start: occurrenceStart, cancelled: true }
+  await updateCalendarOccurrence(eventId, dashboardId, skip, [
+    'Date skipped.',
+    { label: 'Undo', onAction: () => void unskipCalendarOccurrence(occurrence, dashboardId) },
+  ]).catch(() => {})
+}
+
+async function unskipCalendarOccurrence(
+  occurrence: CalendarOccurrence,
+  dashboardId: string | null,
+): Promise<void> {
+  let input: CalendarOccurrenceUpdate = {
+    occurrence_start: occurrence.original_start,
+    cancelled: false,
+  }
+  // A date that had no changes is sent none: compared with a series edited since the skip, its old
+  // values would look like its own.
+  if (occurrence.is_exception) {
+    const event = await getCalendarEvent(occurrence.event_id).catch(() => null)
+    if (!event) {
+      toast.error('Could not restore this date.')
+      return
+    }
+    const draft = createDraftFromOccurrence(occurrence)
+    input = buildOccurrenceUpdate(draft, occurrence, event, occurrence.timezone)
+  }
+  await updateCalendarOccurrence(occurrence.event_id, dashboardId, input, ['Date restored.']).catch(
+    () => {},
+  )
 }
 
 export async function deleteCalendarEvent(

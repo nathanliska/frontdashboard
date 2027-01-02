@@ -1,5 +1,9 @@
-import type { CalendarEvent, UpdateCalendarEventInput } from '../../api/calendar'
-import type { RecurrenceRule } from '../../api/generated/contract'
+import type {
+  CalendarEvent,
+  CalendarOccurrence,
+  UpdateCalendarEventInput,
+} from '../../api/calendar'
+import type { CalendarOccurrenceUpdate, RecurrenceRule } from '../../api/generated/contract'
 import { getDurationMinutes } from './calendarEditorDurationUtils'
 import { dateKey, defaultLocalDateTime, toLocalInputValue } from './calendarUtils'
 
@@ -182,6 +186,28 @@ export function createCalendarEditorDraftFromEvent(event: CalendarEvent): Calend
       : '',
     participants: event.participants.map((participant) => participant.user_id),
     tagId: event.tag?.id ?? null,
+  }
+}
+
+/** A draft of one date of a series. It never repeats; people and tag are its series' own. */
+export function createDraftFromOccurrence(occurrence: CalendarOccurrence): CalendarEditorDraft {
+  // All-day dates are read as dates, for the reason `createCalendarEditorDraftFromEvent` gives.
+  const startsAt = occurrence.start_date
+    ? `${occurrence.start_date}T00:00`
+    : occurrence.occurrence_start
+  const endsAt = occurrence.end_date
+    ? exclusiveAllDayEnd(occurrence.end_date)
+    : occurrence.occurrence_end
+  return {
+    ...createDefaultCalendarEditorDraft(),
+    title: occurrence.title,
+    description: occurrence.description ?? '',
+    eventLocation: occurrence.location ?? '',
+    startsAt: toLocalInputValue(new Date(startsAt)),
+    endsAt: toLocalInputValue(new Date(endsAt)),
+    allDay: occurrence.all_day,
+    participants: occurrence.participants.map((participant) => participant.user_id),
+    tagId: occurrence.tag?.id ?? null,
   }
 }
 
@@ -513,5 +539,74 @@ export function buildEventUpdateFromDraft(
     participants: draft.participants,
     // Only when changed: a tag someone deleted while this was open would refuse the whole save.
     ...(draft.tagId !== initial.tagId && { tag_id: draft.tagId }),
+  }
+}
+
+/**
+ * What one date does differently from its series, as the PATCH body that replaces its last one.
+ *
+ * Only what differs is sent, so the date goes on following the series in everything else. Text
+ * emptied for this date is sent as '', since null is how a field says "as the series has it".
+ */
+export function buildOccurrenceUpdate(
+  draft: CalendarEditorDraft,
+  occurrence: CalendarOccurrence,
+  event: CalendarEvent,
+  timezone: string,
+): CalendarOccurrenceUpdate {
+  const title = draft.title.trim()
+  const description = draft.description.trim()
+  const location = draft.eventLocation.trim()
+  return {
+    occurrence_start: occurrence.original_start,
+    cancelled: false,
+    title: title === event.title ? null : title,
+    description: description === (event.description ?? '').trim() ? null : description,
+    location: location === (event.location ?? '').trim() ? null : location,
+    ...buildOccurrenceSchedule(draft, occurrence, event, timezone),
+  }
+}
+
+/** A date's own times, or nothing when they are the series'. Untouched ones go back as stored. */
+function buildOccurrenceSchedule(
+  draft: CalendarEditorDraft,
+  occurrence: CalendarOccurrence,
+  event: CalendarEvent,
+  timezone: string,
+) {
+  const { recurrence: _, ...schedule } = buildScheduleFromDraft(draft)
+  const matches = (other: CalendarOccurrence) => {
+    const { starts_at, ends_at, all_day } = buildScheduleFromDraft(createDraftFromOccurrence(other))
+    return (
+      starts_at === schedule.starts_at && ends_at === schedule.ends_at && all_day === draft.allDay
+    )
+  }
+  if (matches(seriesSlot(occurrence, event))) return {}
+  if (!matches(occurrence)) return { ...schedule, timezone }
+  return {
+    starts_at: occurrence.occurrence_start,
+    ends_at: occurrence.occurrence_end,
+    all_day: occurrence.all_day,
+    timezone: occurrence.timezone,
+  }
+}
+
+/** An occurrence as its series alone would place it. */
+function seriesSlot(occurrence: CalendarOccurrence, event: CalendarEvent): CalendarOccurrence {
+  const start = new Date(occurrence.original_start)
+  const duration = new Date(event.ends_at).getTime() - new Date(event.starts_at).getTime()
+  const startDate = event.start_date
+    ? start.toLocaleDateString('sv-SE', { timeZone: event.timezone })
+    : null
+  return {
+    ...occurrence,
+    occurrence_start: occurrence.original_start,
+    occurrence_end: new Date(start.getTime() + duration).toISOString(),
+    all_day: event.all_day,
+    start_date: startDate,
+    end_date:
+      startDate && event.start_date && event.end_date
+        ? shiftDateValue(startDate, daysBetweenDateValues(event.start_date, event.end_date))
+        : null,
   }
 }

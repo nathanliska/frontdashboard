@@ -103,6 +103,8 @@ class CalendarEventUpdate(PatchModel):
     timezone: TimeZoneName | None = None
     all_day: bool | None = None
     recurrence: RecurrenceRule | None = None
+    # Agrees to lose the changes made to single dates that the new schedule no longer lands on.
+    drop_changed_dates: bool = False
 
     @model_validator(mode="after")
     def check_event(self) -> Self:
@@ -116,6 +118,8 @@ class CalendarEventUpdate(PatchModel):
 
 
 class CalendarOccurrenceUpdate(BaseModel):
+    """The whole change to one date: a field left out follows the series, and none at all undoes it."""
+
     occurrence_start: datetime
     cancelled: bool = False
     title: str | None = Field(default=None, min_length=1, max_length=200)
@@ -138,6 +142,12 @@ class CalendarOccurrenceUpdate(BaseModel):
         if self.starts_at is not None and self.ends_at is not None and self.ends_at <= self.starts_at:
             raise ValueError("ends_at must be after starts_at")
         return self
+
+    @property
+    def follows_series(self) -> bool:
+        """Whether nothing here sets this date apart from its series."""
+        own = (self.title, self.description, self.location, self.starts_at, self.timezone, self.all_day)
+        return not self.cancelled and all(value is None for value in own)
 
 
 class CalendarEventParticipantResponse(BaseModel):

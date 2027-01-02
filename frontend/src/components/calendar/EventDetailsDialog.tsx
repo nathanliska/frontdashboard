@@ -100,14 +100,14 @@ export function EventDetailsDialog({
             onClick={onDelete}
             className="h-11 rounded-xl border border-zinc-800 px-4 text-sm font-medium text-red-300 transition-colors hover:border-zinc-700 sm:h-10"
           >
-            {occurrence.recurring ? 'Delete series' : 'Delete event'}
+            {occurrence.recurring ? 'Delete' : 'Delete event'}
           </button>
           <button
             type="button"
             onClick={onEdit}
             className="h-11 rounded-xl bg-zinc-100 px-5 text-sm font-semibold text-zinc-950 transition-colors hover:bg-white sm:h-10"
           >
-            {occurrence.recurring ? 'Edit series' : 'Edit event'}
+            {occurrence.recurring ? 'Edit' : 'Edit event'}
           </button>
         </div>
       )}

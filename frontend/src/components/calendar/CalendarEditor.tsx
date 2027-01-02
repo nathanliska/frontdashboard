@@ -37,6 +37,7 @@ export const CalendarEditor = memo(function CalendarEditor({
   activeDashboardName,
   dashboardId = null,
   initialParticipants = [],
+  onlyDate,
   onClose,
   onUnsavedChange,
   onSubmit,
@@ -47,6 +48,8 @@ export const CalendarEditor = memo(function CalendarEditor({
   activeDashboardName?: string
   dashboardId?: string | null
   initialParticipants?: CalendarEventParticipantResponse[]
+  /** Names the one date of a series being edited, and hides what every date shares. */
+  onlyDate?: string
   /** Asks to close; whoever owns the dialog decides, knowing what `onUnsavedChange` last said. */
   onClose: () => void
   /** Told whether closing now would lose an edit, when that changes. */
@@ -86,6 +89,7 @@ export const CalendarEditor = memo(function CalendarEditor({
     titleRef.current?.focus()
   }, [mode])
 
+  const editsSeries = mode === 'edit' && initialDraft.recurrenceMode !== 'none'
   const dashboardLabel = activeDashboardName ?? 'the selected dashboard'
   const [startDate = '', startTime = ''] = startsAt.split('T')
   const [endDate = '', endTime = ''] = endsAt.split('T')
@@ -327,7 +331,13 @@ export const CalendarEditor = memo(function CalendarEditor({
       <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
         <p className="min-w-0 truncate text-xs text-zinc-500">
           <span className="font-medium text-zinc-300">
-            {mode === 'edit' ? 'Edit event' : 'New event'}
+            {mode === 'create'
+              ? 'New event'
+              : onlyDate
+                ? `Edit ${onlyDate} only`
+                : editsSeries
+                  ? 'Edit series'
+                  : 'Edit event'}
           </span>{' '}
           · {dashboardLabel}
         </p>
@@ -437,21 +447,23 @@ export const CalendarEditor = memo(function CalendarEditor({
           <ErrorMessage id="event-schedule-error">{scheduleError}</ErrorMessage>
         </div>
 
-        <CalendarEditorRepeatSection
-          repeatChoice={repeatChoice}
-          startDate={startDate}
-          recurrenceMode={recurrenceMode}
-          recurrenceInterval={recurrenceInterval}
-          recurrenceEndsOn={recurrenceEndsOn}
-          recurrenceEndError={recurrenceEndError}
-          recurrenceWeekdays={recurrenceWeekdays}
-          recurrenceSummary={showRecurrenceSummary ? recurrenceSummary : ''}
-          onRepeatChoiceChange={handleRepeatChoiceChange}
-          onRecurrenceIntervalChange={handleRecurrenceIntervalChange}
-          onRecurrenceModeChange={handleRecurrenceModeChange}
-          onRecurrenceEndsOnChange={setRecurrenceEndsOn}
-          onToggleRecurrenceWeekday={toggleRecurrenceWeekday}
-        />
+        {!onlyDate && (
+          <CalendarEditorRepeatSection
+            repeatChoice={repeatChoice}
+            startDate={startDate}
+            recurrenceMode={recurrenceMode}
+            recurrenceInterval={recurrenceInterval}
+            recurrenceEndsOn={recurrenceEndsOn}
+            recurrenceEndError={recurrenceEndError}
+            recurrenceWeekdays={recurrenceWeekdays}
+            recurrenceSummary={showRecurrenceSummary ? recurrenceSummary : ''}
+            onRepeatChoiceChange={handleRepeatChoiceChange}
+            onRecurrenceIntervalChange={handleRecurrenceIntervalChange}
+            onRecurrenceModeChange={handleRecurrenceModeChange}
+            onRecurrenceEndsOnChange={setRecurrenceEndsOn}
+            onToggleRecurrenceWeekday={toggleRecurrenceWeekday}
+          />
+        )}
 
         {overlapWarning && (
           <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
@@ -459,20 +471,28 @@ export const CalendarEditor = memo(function CalendarEditor({
           </p>
         )}
 
-        <CalendarEditorParticipantsSection
-          dashboardId={dashboardId}
-          selected={participants}
-          initialParticipants={initialParticipants}
-          onToggle={(userId) =>
-            setParticipants((current) =>
-              current.includes(userId)
-                ? current.filter((id) => id !== userId)
-                : [...current, userId],
-            )
-          }
-        />
+        {!onlyDate && (
+          <>
+            <CalendarEditorParticipantsSection
+              dashboardId={dashboardId}
+              selected={participants}
+              initialParticipants={initialParticipants}
+              onToggle={(userId) =>
+                setParticipants((current) =>
+                  current.includes(userId)
+                    ? current.filter((id) => id !== userId)
+                    : [...current, userId],
+                )
+              }
+            />
 
-        <CalendarEditorTagSection dashboardId={dashboardId} selected={tagId} onChange={setTagId} />
+            <CalendarEditorTagSection
+              dashboardId={dashboardId}
+              selected={tagId}
+              onChange={setTagId}
+            />
+          </>
+        )}
 
         {showLocation && (
           <input
@@ -505,6 +525,11 @@ export const CalendarEditor = memo(function CalendarEditor({
             )}
           </div>
         )}
+        {onlyDate && (
+          <p className="text-xs text-zinc-400">
+            Repeat, people and tag stay the same for every date.
+          </p>
+        )}
       </div>
 
       {/* Sticky inside the dialog's scroll area, so Create stays in reach on a phone. */}
@@ -526,7 +551,11 @@ export const CalendarEditor = memo(function CalendarEditor({
               ? 'Saving...'
               : 'Creating...'
             : mode === 'edit'
-              ? 'Save changes'
+              ? onlyDate
+                ? 'Save this date'
+                : editsSeries
+                  ? 'Save every date'
+                  : 'Save changes'
               : 'Create event'}
         </button>
       </div>

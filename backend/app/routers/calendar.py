@@ -40,10 +40,11 @@ from app.services.calendar import (
     CalendarResponseTooLargeError,
     ExpansionBudget,
     assert_expandable,
-    build_overridden_occurrence,
+    build_changed_occurrence,
     covered_days,
     expand_event_occurrences,
     normalize_all_day_bounds,
+    starts_in_series,
 )
 from app.services.quota import assert_under_quota, limit_message
 from app.services.shares import (
@@ -501,6 +502,7 @@ async def update_event(
     """Update calendar event metadata and broadcast the change."""
     event, dashboard, shares, role = await _get_event_access(event_id, current_user, db)
     permissions.assert_can_edit(role)
+    old_slots = (event.starts_at, event.timezone, event.recurrence)
 
     if body.title is not None:
         event.title = body.title
@@ -525,12 +527,7 @@ async def update_event(
     if "recurrence" in body.model_fields_set:
         if body.recurrence and body.recurrence.until and body.recurrence.until <= event.starts_at:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="recurrence until must be after starts_at")
-        became_one_off = event.recurrence is not None and body.recurrence is None
         event.recurrence = body.recurrence.model_dump(mode="json") if body.recurrence else None
-        if became_one_off:
-            # An override identifies one occurrence of a series; with the series gone it is an
-            # edit no code path can reach or remove.
-            await db.execute(delete(CalendarEventOverride).where(CalendarEventOverride.calendar_event_id == event.id))
     if "tag_id" in body.model_fields_set:
         if body.tag_id is not None:
             await _assert_tag_on_dashboard(db, body.tag_id, dashboard.id)
@@ -541,6 +538,8 @@ async def update_event(
 
     try:
         assert_expandable(event)
+        if (event.starts_at, event.timezone, event.recurrence) != old_slots:
+            await _drop_stranded_overrides(db, event, agreed=body.drop_changed_dates)
     except CalendarExpansionError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
 
@@ -559,6 +558,29 @@ async def update_event(
     return await _load_event_response(db, event)
 
 
+async def _drop_stranded_overrides(db: AsyncSession, event: CalendarEvent, *, agreed: bool) -> None:
+    """Delete the overrides whose occurrence the event's new schedule no longer has.
+
+    Left in place, a skipped date would come back and an edited one would show beside the date that
+    replaced it. Raises 409 with the number of them unless the caller `agreed` to lose them.
+    """
+    result = await db.execute(select(CalendarEventOverride.occurrence_start).where(CalendarEventOverride.calendar_event_id == event.id))
+    starts = set(result.scalars().all())
+    stranded = starts - starts_in_series(event, starts)
+    if not stranded:
+        return
+    if not agreed:
+        one = "1 date was skipped or changed on its own. Saving this loses that change."
+        many = f"{len(stranded):,} dates were skipped or changed on their own. Saving this loses those changes."
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=one if len(stranded) == 1 else many)
+    await db.execute(
+        delete(CalendarEventOverride).where(
+            CalendarEventOverride.calendar_event_id == event.id,
+            CalendarEventOverride.occurrence_start.in_(stranded),
+        )
+    )
+
+
 @router.patch("/events/{event_id}/occurrences", response_model=CalendarOccurrenceMutationResponse)
 @limiter.limit(WRITE_LIMIT)
 async def update_occurrence(
@@ -570,20 +592,32 @@ async def update_occurrence(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> CalendarOccurrenceMutationResponse:
-    """Create or update a single recurring-event occurrence override."""
+    """Set what one date of a series does differently, replacing what it did before."""
     event, dashboard, shares, role = await _get_event_access(event_id, current_user, db)
     if event.recurrence is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Only recurring events support occurrence overrides")
     permissions.assert_can_edit(role)
 
+    original_start = body.occurrence_start.astimezone(UTC)
+    try:
+        in_series = starts_in_series(event, {original_start})
+    except CalendarExpansionError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    if not in_series:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This date is no longer part of the series. It may have been rescheduled.")
+
     result = await db.execute(
         select(CalendarEventOverride).where(
             CalendarEventOverride.calendar_event_id == event.id,
-            CalendarEventOverride.occurrence_start == body.occurrence_start.astimezone(UTC),
+            CalendarEventOverride.occurrence_start == original_start,
         )
     )
     override = result.scalar_one_or_none()
-    if override is None:
+    if body.follows_series:
+        if override is not None:
+            await db.delete(override)
+            override = None
+    elif override is None:
         await assert_under_quota(
             db,
             model=CalendarEventOverride,
@@ -598,21 +632,22 @@ async def update_occurrence(
             calendar_event_id=event.id,
             created_by=current_user.id,
             updated_by=current_user.id,
-            occurrence_start=body.occurrence_start.astimezone(UTC),
+            occurrence_start=original_start,
         )
         db.add(override)
 
-    override.cancelled = body.cancelled
-    override.title = body.title
-    override.description = body.description
-    override.location = body.location
-    override.starts_at = body.starts_at.astimezone(UTC) if body.starts_at is not None else None
-    override.ends_at = body.ends_at.astimezone(UTC) if body.ends_at is not None else None
-    override.timezone = body.timezone
-    override.all_day = body.all_day
-    override.updated_by = current_user.id
+    if override is not None:
+        override.cancelled = body.cancelled
+        override.title = body.title
+        override.description = body.description
+        override.location = body.location
+        override.starts_at = body.starts_at.astimezone(UTC) if body.starts_at is not None else None
+        override.ends_at = body.ends_at.astimezone(UTC) if body.ends_at is not None else None
+        override.timezone = body.timezone
+        override.all_day = body.all_day
+        override.updated_by = current_user.id
     try:
-        occurrence = build_overridden_occurrence(event, override)
+        occurrence = build_changed_occurrence(event, override, original_start)
     except CalendarExpansionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -624,10 +659,9 @@ async def update_occurrence(
         shares=shares,
         entity_type="calendar_event",
         entity_id=event.id,
-        payload={"title": event.title, "occurrence_start": body.occurrence_start.astimezone(UTC).isoformat()},
+        payload={"title": event.title, "occurrence_start": original_start.isoformat()},
         client_id=client_id,
     )
-    await db.refresh(override)
 
     if not occurrence:
         return CalendarOccurrenceMutationResponse(cancelled=True, occurrence=None)

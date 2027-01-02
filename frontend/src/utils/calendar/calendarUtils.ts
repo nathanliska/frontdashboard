@@ -77,6 +77,11 @@ export function formatHeadingDate(value: string | Date): string {
   }).format(date)
 }
 
+/** A date as a sentence names it: "January 18". */
+export function formatMonthDay(date: Date): string {
+  return new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric' }).format(date)
+}
+
 export function formatDayNumber(date: Date): string {
   return new Intl.DateTimeFormat(undefined, {
     day: 'numeric',

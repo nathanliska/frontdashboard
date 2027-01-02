@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { CalendarEvent } from '../../api/calendar'
 import { RecurrenceRule } from '../../api/generated/contract'
+import { makeForeignAllDay, makeOccurrence } from '../../test/fixtures'
 import {
   buildEventUpdateFromDraft,
+  buildOccurrenceUpdate,
   type CalendarEditorDraft,
   createCalendarEditorDraftFromEvent,
   createDefaultCalendarEditorDraft,
+  createDraftFromOccurrence,
   daysBetweenDateValues,
   draftsDiffer,
   exclusiveAllDayEnd,
@@ -326,5 +329,99 @@ describe('draftsDiffer', () => {
     ['a tag', { tagId: 'tag-1' }],
   ])('notices %s', (_, change) => {
     expect(draftsDiffer({ ...base, ...change }, base)).toBe(true)
+  })
+})
+
+describe('buildOccurrenceUpdate', () => {
+  const at = (day: number, hour: number) => new Date(2026, 3, day, hour).toISOString()
+  const series = {
+    title: 'Lesson',
+    description: 'Blue book',
+    location: 'Room 2',
+    starts_at: at(1, 16),
+    ends_at: at(1, 17),
+    timezone: 'Europe/Paris',
+    all_day: false,
+  } as CalendarEvent
+  const plain = makeOccurrence({
+    title: 'Lesson',
+    description: 'Blue book',
+    location: 'Room 2',
+    original_start: at(8, 16),
+    occurrence_start: at(8, 16),
+    occurrence_end: at(8, 17),
+    timezone: 'Europe/Paris',
+  })
+  const moved = { ...plain, occurrence_start: at(9, 10), occurrence_end: at(9, 11) }
+  const asSeries = {
+    occurrence_start: plain.original_start,
+    cancelled: false,
+    title: null,
+    description: null,
+    location: null,
+  }
+
+  it.each([
+    ['nothing for a date left alone', plain, {}, {}],
+    ['only the title that changed', plain, { title: 'Recital' }, { title: 'Recital' }],
+    ['notes emptied for this date', plain, { description: '' }, { description: '' }],
+    [
+      'new times in the editor timezone',
+      plain,
+      { startsAt: '2026-04-08T18:00', endsAt: '2026-04-08T19:00' },
+      { starts_at: at(8, 18), ends_at: at(8, 19), all_day: false, timezone: 'UTC' },
+    ],
+    [
+      'earlier times as they were stored',
+      moved,
+      { title: 'Recital' },
+      {
+        title: 'Recital',
+        starts_at: at(9, 10),
+        ends_at: at(9, 11),
+        all_day: false,
+        timezone: 'Europe/Paris',
+      },
+    ],
+    [
+      'nothing once moved back to its own slot',
+      moved,
+      { startsAt: '2026-04-08T16:00', endsAt: '2026-04-08T17:00' },
+      {},
+    ],
+  ])('sends %s', (_, occurrence, change, expected) => {
+    const draft = { ...createDraftFromOccurrence(occurrence), ...change }
+    expect(buildOccurrenceUpdate(draft, occurrence, series, 'UTC')).toEqual({
+      ...asSeries,
+      ...expected,
+    })
+  })
+
+  it('compares all-day dates as dates, whatever zone and clock change they cross', () => {
+    // Two days, over the March 2026 clock change in its own zone: 47 hours, not the usual 48.
+    const event = {
+      ...series,
+      all_day: true,
+      timezone: 'America/New_York',
+      starts_at: '2026-02-28T05:00:00Z',
+      ends_at: '2026-03-02T05:00:00Z',
+      start_date: '2026-02-28',
+      end_date: '2026-03-01',
+    }
+    const weekend = makeForeignAllDay('2026-03-07', '2026-03-08', {
+      original_start: '2026-03-07T05:00:00Z',
+      title: 'Lesson',
+      description: 'Blue book',
+      location: 'Room 2',
+    })
+    const draft = createDraftFromOccurrence(weekend)
+
+    expect(buildOccurrenceUpdate(draft, weekend, event, 'UTC')).not.toHaveProperty('starts_at')
+    const longer = { ...draft, endsAt: '2026-03-10T00:00' }
+    expect(buildOccurrenceUpdate(longer, weekend, event, 'UTC')).toMatchObject({
+      all_day: true,
+      starts_at: new Date(2026, 2, 7).toISOString(),
+      ends_at: new Date(2026, 2, 10).toISOString(),
+    })
   })
 })

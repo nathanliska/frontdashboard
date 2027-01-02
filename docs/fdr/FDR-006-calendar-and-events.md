@@ -1,7 +1,7 @@
 # FDR-006: Calendar & Events
 
 **Status:** Active
-**Last reviewed:** 2027-01-01
+**Last reviewed:** 2027-01-02
 
 ## Overview
 
@@ -37,10 +37,14 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
   where the card is narrow), and participants. Picking another day starts its list at the top.
   Pressing a card opens the event details, a bottom sheet on a phone and a centred panel on a wider
   screen: the days and hours written out, how it repeats, place, participants by name, and the notes
-  in full. **Edit** and **Delete** are there, for people who can edit, and say "series" when that is
-  what they act on. The details follow the calendar, so an edit made elsewhere shows in them, and
-  they close if the event is deleted or this occurrence moves. An occurrence edited on its own says
-  that its date was changed.
+  in full. **Edit** and **Delete** are there, for people who can edit. The details follow the
+  calendar, so an edit made elsewhere shows in them, and they close if the event is deleted or this
+  occurrence moves. An occurrence edited on its own says that its date was changed.
+- **One date, or every date.** Editing or deleting a repeating event first asks which: only that
+  date, or the whole series. One date has its own title, day, times, place and notes; repeat,
+  people and tag belong to the series. Deleting one date skips it, with Undo on the toast. A date
+  set back to match its series is no longer marked as changed. An edit to the series that would
+  lose dates changed on their own says how many and asks before saving.
 - **Event editor.** A bottom sheet on a phone and a narrow centred panel on a wider screen, top to
   bottom: title; a date with an All day switch beside it; start and end times; a Repeat menu, with an
   end of Never or a date once repeating; participants; a tag menu; then Location and Notes, which
@@ -189,6 +193,21 @@ no generated start to attach to. Those overrides are collected explicitly (`serv
 or "move next Tuesday's meeting to next month" would disappear from every window that did not also
 contain the date it came from. This is also what makes the window predicate's deliberately
 unbounded `has_override` clause mean something rather than load rows the expander discards.
+
+A date stores only what it does differently, so the rest still follows later edits to the series.
+Each save replaces the whole of it, and one that differs in nothing deletes the row. A field's null
+means "as the series has it", so notes emptied for one date are stored as an empty string.
+
+Because an override is found by its original start, rescheduling the series can strand it: a skipped
+date would come back, and an edited one would show beside the date that replaced it. So a series
+edit deletes the overrides its new rule no longer lands on and keeps the rest. It answers 409 until
+the request agrees to that (`drop_changed_dates`), since only the server can tell which they are. A
+date the rule does not produce cannot be overridden either, which a stale tab would otherwise do.
+**Tradeoff:** The changes are not carried to the new time, which has no clear meaning once the
+weekday or the rule changes too. Once the toast is gone a skipped date is not listed anywhere; a
+one-off event fills it. There is no "this date and all later ones". A date changed in the same
+instant someone else reschedules the series can still be stranded. A series with an end
+can have every date skipped: it then shows nowhere, Trash included, since it was never deleted.
 
 ### 3. Day-dependent views refresh at local midnight via `useLocalDay()`
 
