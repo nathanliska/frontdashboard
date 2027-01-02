@@ -103,8 +103,8 @@ _Last updated: 2026-12-22_
 
 **Calendar** — [FDR-006](docs/fdr/FDR-006-calendar-and-events.md)
 - Day/week/month views; a full event editor with all-day events, timezones and ready-made repeats
-  (or a custom rule), which asks before dropping unsaved changes. The API can also override or
-  cancel a single occurrence.
+  (or a custom rule), which asks before dropping unsaved changes. One date of a series can be
+  edited or skipped on its own; rescheduling the series warns before losing such changes.
 - **Event details**: the Calendar page's day list is short cards; pressing one opens the notes, repeat
   pattern and people in full, with Edit and Delete for those who may.
 - Occurrences are expanded over a required window (max 366 days), which is a SQL predicate: a

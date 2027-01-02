@@ -1,7 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import type { CalendarOccurrence } from '../api/calendar'
+import type { CalendarEvent, CalendarOccurrence, UpdateCalendarEventInput } from '../api/calendar'
 import type { CalendarEventParticipantResponse } from '../api/generated/contract'
 import { CalendarDayNumber } from '../components/calendar/CalendarDayNumber'
 import { CalendarDayOccurrences } from '../components/calendar/CalendarDayOccurrences'
@@ -11,6 +11,7 @@ import { CalendarTrashPanel } from '../components/calendar/CalendarTrashPanel'
 import { dayCellTone } from '../components/calendar/dayCellTone'
 import { EventDetailsDialog } from '../components/calendar/EventDetailsDialog'
 import { OccurrenceCard } from '../components/calendar/OccurrenceCard'
+import { occurrenceDateLabel, WhichDatesDialog } from '../components/calendar/WhichDatesDialog'
 import { PAGE_HEADER_RESERVE } from '../components/layout/pageHeaderReserve'
 import { DashboardSelect } from '../components/ui/DashboardSelect'
 import { useContainerSize } from '../hooks/useContainerSize'
@@ -21,7 +22,10 @@ import {
   createCalendarEvent,
   deleteCalendarEvent,
   getCalendarEvent,
+  losesChangedDates,
+  skipCalendarOccurrence,
   updateCalendarEvent,
+  updateCalendarOccurrence,
   useCalendarOccurrences,
 } from '../resources/calendarData'
 import { confirm } from '../stores/confirm'
@@ -29,10 +33,12 @@ import { useDashboardStore } from '../stores/dashboard'
 import { toast } from '../stores/toast'
 import {
   buildEventUpdateFromDraft,
+  buildOccurrenceUpdate,
   buildScheduleFromDraft,
   type CalendarEditorDraft,
   createCalendarEditorDraftFromEvent,
   createDefaultCalendarEditorDraft,
+  createDraftFromOccurrence,
   type EditorMode,
 } from '../utils/calendar/calendarEditorDraftUtils'
 import {
@@ -59,7 +65,9 @@ type DashboardContext = {
 type CalendarEditorSession = {
   key: number
   mode: EditorMode
-  eventId: string | null
+  /** What is being edited; `occurrence` when that is one date of the series alone. */
+  event: CalendarEvent | null
+  occurrence: CalendarOccurrence | null
   initialDraft: CalendarEditorDraft
   initialParticipants: CalendarEventParticipantResponse[]
 }
@@ -75,6 +83,10 @@ export function CalendarPage() {
   const [editorLoading, setEditorLoading] = useState(false)
   const editorRequestId = useRef(0)
   const [detailsKey, setDetailsKey] = useState<string | null>(null)
+  const [askingDates, setAskingDates] = useState<{
+    action: 'edit' | 'delete'
+    key: string
+  } | null>(null)
   const [showTrash, setShowTrash] = useState(false)
   const requestedDate = searchParams.get('date')
   const [dateBase, setDateBase] = useState(requestedDate)
@@ -122,6 +134,10 @@ export function CalendarPage() {
     : undefined
   // Forgotten rather than left unmatched, or undoing the delete would open the details again.
   if (detailsKey && !detailsOccurrence) setDetailsKey(null)
+  const askingOccurrence = askingDates
+    ? occurrences.find((occurrence) => occurrenceKey(occurrence) === askingDates.key)
+    : undefined
+  if (askingDates && !askingOccurrence) setAskingDates(null)
   const today = useLocalToday()
   const activeDashboard = useMemo<DashboardContext | null>(() => {
     const summary = dashboards.find((d) => d.id === effectiveActiveDashboardId)
@@ -185,13 +201,14 @@ export function CalendarPage() {
     setEditorSession({
       key: editorRequestId.current,
       mode: 'create',
-      eventId: null,
+      event: null,
+      occurrence: null,
       initialDraft: createDefaultCalendarEditorDraft(selectedDate),
       initialParticipants: [],
     })
   }
 
-  async function openEditEditor(eventId: string) {
+  async function openEditEditor(eventId: string, occurrence: CalendarOccurrence | null = null) {
     editorRequestId.current += 1
     const requestId = editorRequestId.current
     setEditorLoading(true)
@@ -205,8 +222,11 @@ export function CalendarPage() {
       setEditorSession({
         key: requestId,
         mode: 'edit',
-        eventId,
-        initialDraft: createCalendarEditorDraftFromEvent(event),
+        event,
+        occurrence,
+        initialDraft: occurrence
+          ? createDraftFromOccurrence(occurrence)
+          : createCalendarEditorDraftFromEvent(event),
         initialParticipants: event.participants,
       })
     } catch (error) {
@@ -235,10 +255,17 @@ export function CalendarPage() {
 
       editorSaving.current = true
       try {
-        if (editorSession.mode === 'edit' && editorSession.eventId) {
-          await updateCalendarEvent(
-            editorSession.eventId,
-            buildEventUpdateFromDraft(draft, editorSession.initialDraft, DEFAULT_TIMEZONE),
+        const { event, occurrence, initialDraft } = editorSession
+        if (event && occurrence) {
+          await updateCalendarOccurrence(
+            event.id,
+            event.dashboard_id,
+            buildOccurrenceUpdate(draft, occurrence, event, DEFAULT_TIMEZONE),
+          )
+        } else if (event) {
+          await saveEvent(
+            event.id,
+            buildEventUpdateFromDraft(draft, initialDraft, DEFAULT_TIMEZONE),
           )
         } else {
           const { recurrence, ...schedule } = buildScheduleFromDraft(draft)
@@ -512,11 +539,40 @@ export function CalendarPage() {
             canEdit
               ? () => {
                   setDetailsKey(null)
-                  void openEditEditor(detailsOccurrence.event_id)
+                  if (detailsOccurrence.recurring)
+                    setAskingDates({ action: 'edit', key: occurrenceKey(detailsOccurrence) })
+                  else void openEditEditor(detailsOccurrence.event_id)
                 }
               : undefined
           }
-          onDelete={canEdit ? () => void confirmDelete(detailsOccurrence) : undefined}
+          onDelete={
+            canEdit
+              ? () => {
+                  if (!detailsOccurrence.recurring) return void confirmDelete(detailsOccurrence)
+                  setDetailsKey(null)
+                  setAskingDates({ action: 'delete', key: occurrenceKey(detailsOccurrence) })
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {askingDates && askingOccurrence && (
+        <WhichDatesDialog
+          action={askingDates.action}
+          occurrence={askingOccurrence}
+          onClose={() => setAskingDates(null)}
+          onOne={() => {
+            setAskingDates(null)
+            if (askingDates.action === 'edit')
+              void openEditEditor(askingOccurrence.event_id, askingOccurrence)
+            else void skipCalendarOccurrence(askingOccurrence, effectiveActiveDashboardId)
+          }}
+          onAll={() => {
+            setAskingDates(null)
+            if (askingDates.action === 'edit') void openEditEditor(askingOccurrence.event_id)
+            else void confirmDelete(askingOccurrence)
+          }}
         />
       )}
 
@@ -534,6 +590,9 @@ export function CalendarPage() {
               initialDraft={editorSession.initialDraft}
               dashboardId={effectiveActiveDashboardId}
               initialParticipants={editorSession.initialParticipants}
+              onlyDate={
+                editorSession.occurrence ? occurrenceDateLabel(editorSession.occurrence) : undefined
+              }
               selectedDate={editorSession.mode === 'create' ? selectedDate : null}
               activeDashboardName={activeDashboard?.name}
               onClose={requestCloseEditor}
@@ -545,6 +604,21 @@ export function CalendarPage() {
       )}
     </div>
   )
+}
+
+/** Save an event, asking first where that would lose dates of its series changed on their own. */
+async function saveEvent(eventId: string, input: UpdateCalendarEventInput): Promise<void> {
+  try {
+    await updateCalendarEvent(eventId, input)
+  } catch (error) {
+    if (!losesChangedDates(error)) throw error
+    const agreed = await confirm(error.message, {
+      confirmLabel: 'Save anyway',
+      cancelLabel: 'Keep editing',
+    })
+    if (!agreed) throw error
+    await updateCalendarEvent(eventId, { ...input, drop_changed_dates: true })
+  }
 }
 
 function occurrenceKey(occurrence: CalendarOccurrence): string {

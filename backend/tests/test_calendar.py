@@ -82,6 +82,7 @@ async def test_occurrence_override_updates_one_instance(auth_client: AsyncClient
         json={
             "occurrence_start": "2026-04-11T14:00:00+00:00",
             "title": "Moved Standup",
+            "description": "",
             "starts_at": "2026-04-11T16:00:00+00:00",
             "ends_at": "2026-04-11T17:00:00+00:00",
         },
@@ -90,6 +91,7 @@ async def test_occurrence_override_updates_one_instance(auth_client: AsyncClient
     payload = patch_resp.json()
     assert payload["cancelled"] is False
     assert payload["occurrence"]["title"] == "Moved Standup"
+    assert payload["occurrence"]["description"] == ""  # Emptied for this date, not left to the series.
 
 
 async def test_edited_occurrences_on_one_series_are_capped(auth_client: AsyncClient, monkeypatch) -> None:
@@ -113,6 +115,76 @@ async def test_edited_occurrences_on_one_series_are_capped(auth_client: AsyncCli
     assert refused.status_code == 422
     assert "edited occurrences" in refused.json()["detail"]
     assert (await edit(11, "Moved again")).status_code == 200
+
+
+async def _daily_series_with_two_changed_dates(client: AsyncClient) -> tuple[dict, dict]:
+    """April 10 to 13 at 14:00, the 11th skipped and the 12th renamed."""
+    dashboard = await create_dashboard(client)
+    event = await create_calendar_event(client, dashboard["id"], title="Standup", recurrence={"frequency": "daily", "interval": 1, "count": 4})
+    for change in ({"occurrence_start": "2026-04-11T14:00:00Z", "cancelled": True}, {"occurrence_start": "2026-04-12T14:00:00Z", "title": "Demo"}):
+        resp = await client.patch(f"/api/calendar/events/{event['id']}/occurrences", json=change)
+        assert resp.status_code == 200, resp.text
+    return dashboard, event
+
+
+async def _listed(client: AsyncClient, dashboard: dict) -> list[tuple[str, str, bool]]:
+    params = {"window_start": "2026-04-01T00:00:00Z", "window_end": "2026-05-01T00:00:00Z", "dashboard_id": dashboard["id"]}
+    resp = await client.get("/api/calendar/events", params=params)
+    assert resp.status_code == 200
+    return [(item["occurrence_start"][5:16], item["title"], item["is_exception"]) for item in resp.json()]
+
+
+async def test_moving_a_series_drops_its_changed_dates_only_once_agreed(auth_client: AsyncClient, db_session: AsyncSession) -> None:
+    dashboard, event = await _daily_series_with_two_changed_dates(auth_client)
+    before = await _listed(auth_client, dashboard)
+    assert before == [("04-10T14:00", "Standup", False), ("04-12T14:00", "Demo", True), ("04-13T14:00", "Standup", False)]
+    later = {"title": "Late standup", "starts_at": "2026-04-10T15:00:00Z", "ends_at": "2026-04-10T16:00:00Z"}
+
+    refused = await auth_client.patch(f"/api/calendar/events/{event['id']}", json=later)
+    assert refused.status_code == 409
+    assert "2 dates" in refused.json()["detail"]
+    await db_session.rollback()  # A refused request's own session closes; this one is shared.
+    assert await _listed(auth_client, dashboard) == before
+
+    agreed = await auth_client.patch(f"/api/calendar/events/{event['id']}", json={**later, "drop_changed_dates": True})
+    assert agreed.status_code == 200, agreed.text
+    assert await _listed(auth_client, dashboard) == [(f"04-{day}T15:00", "Late standup", False) for day in (10, 11, 12, 13)]
+
+
+async def test_a_series_edit_keeps_the_changed_dates_it_still_lands_on(auth_client: AsyncClient, db_session: AsyncSession) -> None:
+    dashboard, event = await _daily_series_with_two_changed_dates(auth_client)
+
+    # Ends on the 11th: the skip there still fits, the renamed 12th does not.
+    shorter = {"location": "Room 2", "recurrence": {"frequency": "daily", "interval": 1, "until": "2026-04-11T23:00:00Z"}}
+    refused = await auth_client.patch(f"/api/calendar/events/{event['id']}", json=shorter)
+    assert refused.status_code == 409
+    assert "1 date " in refused.json()["detail"]
+    await db_session.rollback()
+    agreed = await auth_client.patch(f"/api/calendar/events/{event['id']}", json={**shorter, "drop_changed_dates": True})
+    assert agreed.status_code == 200, agreed.text
+    assert await _listed(auth_client, dashboard) == [("04-10T14:00", "Standup", False)]
+
+
+async def test_a_date_set_back_to_its_series_is_no_longer_changed(auth_client: AsyncClient) -> None:
+    dashboard, event = await _daily_series_with_two_changed_dates(auth_client)
+
+    for day in (11, 12):
+        resp = await auth_client.patch(f"/api/calendar/events/{event['id']}/occurrences", json={"occurrence_start": f"2026-04-{day}T14:00:00Z"})
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["occurrence"]["is_exception"] is False
+
+    assert await _listed(auth_client, dashboard) == [(f"04-{day}T14:00", "Standup", False) for day in (10, 11, 12, 13)]
+
+
+async def test_a_date_the_series_does_not_have_cannot_be_changed(auth_client: AsyncClient) -> None:
+    dashboard, event = await _daily_series_with_two_changed_dates(auth_client)
+    before = await _listed(auth_client, dashboard)
+
+    stale = {"occurrence_start": "2026-04-12T13:00:00Z", "title": "Ghost"}
+    resp = await auth_client.patch(f"/api/calendar/events/{event['id']}/occurrences", json=stale)
+
+    assert resp.status_code == 409
+    assert await _listed(auth_client, dashboard) == before
 
 
 async def test_viewer_cannot_edit_event(auth_client: AsyncClient, accounts: MemberFactory) -> None:
@@ -405,7 +477,7 @@ async def test_clearing_recurrence_removes_its_occurrence_overrides(auth_client:
     )
     assert override.status_code == 200, override.text
 
-    cleared = await auth_client.patch(f"/api/calendar/events/{event['id']}", json={"recurrence": None})
+    cleared = await auth_client.patch(f"/api/calendar/events/{event['id']}", json={"recurrence": None, "drop_changed_dates": True})
     assert cleared.status_code == 200, cleared.text
 
     # One plain occurrence at the event's own time — no stranded override leaking through.

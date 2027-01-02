@@ -156,10 +156,25 @@ def assert_expandable(event: CalendarEvent) -> None:
         raise CalendarExpansionError(_DURATION_MESSAGE)
 
 
-def build_overridden_occurrence(event: CalendarEvent, override: CalendarEventOverride) -> ExpandedOccurrence | None:
+def build_changed_occurrence(event: CalendarEvent, override: CalendarEventOverride | None, original_start: datetime) -> ExpandedOccurrence | None:
     """Build only the changed occurrence before its write commits, raising on unsupported dates."""
     try:
-        return _build_occurrence(event, override, override.occurrence_start, event.ends_at - event.starts_at)
+        return _build_occurrence(event, override, original_start, event.ends_at - event.starts_at)
+    except OverflowError as exc:
+        raise CalendarExpansionError(_RANGE_MESSAGE) from exc
+
+
+def starts_in_series(event: CalendarEvent, starts: set[datetime]) -> set[datetime]:
+    """Return which of `starts` the event's rule still produces, raising on unsupported dates."""
+    if not starts or event.recurrence is None:
+        return set()
+    instant = timedelta(microseconds=1)
+    try:
+        # A rule with a count is walked from its beginning whatever the window, so it is walked once.
+        # Any other skips ahead, and one walk from first to last could cross centuries of days.
+        if event.recurrence.get("count") is not None:
+            return starts & set(_iter_recurrence_starts(event, min(starts), max(starts) + instant))
+        return {start for start in starts if start in _iter_recurrence_starts(event, start, start + instant)}
     except OverflowError as exc:
         raise CalendarExpansionError(_RANGE_MESSAGE) from exc
 

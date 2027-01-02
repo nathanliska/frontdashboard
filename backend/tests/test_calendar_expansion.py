@@ -23,6 +23,7 @@ from app.services.calendar import (
     CalendarResponseTooLargeError,
     ExpansionBudget,
     expand_event_occurrences,
+    starts_in_series,
 )
 
 
@@ -569,3 +570,57 @@ def test_a_spent_budget_stops_the_walk_rather_than_finishing_the_series() -> Non
         expand_event_occurrences(event, {}, datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 2, 1, tzinfo=UTC), budget)
 
     assert budget.remaining == -1
+
+
+@pytest.mark.parametrize("bound", [{}, {"count": 40}, {"until": "2040-01-01T00:00:00+00:00"}])
+@pytest.mark.parametrize(
+    ("rule", "on", "off"),
+    [
+        ({"frequency": "daily", "interval": 3}, "2026-01-16", "2026-01-15"),
+        ({"frequency": "weekly", "interval": 2, "by_weekday": [3]}, "2026-01-29", "2026-01-22"),
+        ({"frequency": "monthly", "interval": 1}, "2026-03-01", "2026-03-02"),
+        ({"frequency": "yearly", "interval": 1}, "2028-01-01", "2028-02-01"),
+    ],
+)
+def test_a_start_belongs_to_a_series_only_where_its_rule_lands(rule: dict, bound: dict, on: str, off: str) -> None:
+    event = _event(starts_at=_utc("2026-01-01T09:00:00+00:00"), ends_at=_utc("2026-01-01T10:00:00+00:00"), recurrence={**rule, **bound})
+    lands = _utc(f"{on}T09:00:00+00:00")
+    misses = {
+        _utc(f"{off}T09:00:00+00:00"),
+        lands + timedelta(minutes=1),
+        event.starts_at - timedelta(days=42),
+        _utc("2100-01-02T08:00:00+00:00"),
+    }
+
+    assert starts_in_series(event, {event.starts_at, lands, *misses}) == {event.starts_at, lands}
+
+
+def test_a_start_keeps_its_local_hour_across_a_clock_change() -> None:
+    event = _event(
+        starts_at=_utc("2026-03-02T09:00:00-05:00"),
+        ends_at=_utc("2026-03-02T10:00:00-05:00"),
+        recurrence={"frequency": "weekly", "interval": 1, "by_weekday": [0]},
+        timezone="America/New_York",
+    )
+    after = _utc("2026-03-09T09:00:00-04:00")
+
+    assert starts_in_series(event, {after, after + timedelta(hours=1)}) == {after}
+
+
+def test_checking_a_far_future_start_does_not_walk_the_years_before_it() -> None:
+    event = _event(
+        starts_at=_utc("2026-01-01T09:00:00+00:00"), ends_at=_utc("2026-01-01T10:00:00+00:00"), recurrence={"frequency": "daily", "interval": 1}
+    )
+    starts = {_utc("2026-01-05T09:00:00+00:00"), _utc("9000-01-05T09:00:00+00:00")}
+    walked = 0
+    original = calendar_service._local_to_utc
+
+    def counting(*args):
+        nonlocal walked
+        walked += 1
+        return original(*args)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(calendar_service, "_local_to_utc", counting)
+        assert starts_in_series(event, starts) == starts
+    assert walked < 20

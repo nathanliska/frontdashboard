@@ -3,7 +3,9 @@ import { apiFetch } from './client'
 import {
   CalendarEventResponse,
   type CalendarEventUpdate,
+  CalendarOccurrenceMutationResponse,
   CalendarOccurrenceResponse,
+  type CalendarOccurrenceUpdate,
   type CalendarTagCreate,
   CalendarTagResponse,
   type CalendarTagUpdate,
@@ -103,6 +105,18 @@ export async function apiUpdateEvent(
   })
   if (!res.ok) throw await readError(res, 'Failed to update event')
   return parseEvent(res)
+}
+
+export async function apiUpdateOccurrence(
+  eventId: string,
+  input: CalendarOccurrenceUpdate,
+): Promise<CalendarOccurrenceMutationResponse> {
+  const res = await apiFetch(`/api/calendar/events/${eventId}/occurrences`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  })
+  if (!res.ok) throw await readError(res, 'Failed to update this date')
+  return parseJson(res, CalendarOccurrenceMutationResponse)
 }
 
 export async function apiListTags(dashboardId: string): Promise<CalendarTag[]> {
