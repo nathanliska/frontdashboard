@@ -141,7 +141,7 @@ make audit       # dependency CVE audit (osv-scanner, both lockfiles)
 ## Architecture
 
 - `backend/` — Python 3.14+, FastAPI, SQLAlchemy 2.0 (async), Alembic, PostgreSQL 17.
-  `frontend/` — React 19 + TypeScript, Vite, Tailwind CSS, Zustand, react-grid-layout v2.
+  `frontend/` — React 19 + TypeScript, Vite, Tailwind CSS, Zustand, react-grid-layout v3.
   Infra — Docker Compose (dev + prod), Caddy (prod), `uv` and `npm`.
 - **Valkey** holds the rate-limit windows and the SSE fan-out stream — nothing durable, and both
   consumers keep serving without it. `REDIS_URL`, `redis://` and redis-py keep their names on
