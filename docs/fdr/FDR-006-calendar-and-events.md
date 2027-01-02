@@ -206,7 +206,8 @@ date the rule does not produce cannot be overridden either, which a stale tab wo
 **Tradeoff:** The changes are not carried to the new time, which has no clear meaning once the
 weekday or the rule changes too. Once the toast is gone a skipped date is not listed anywhere; a
 one-off event fills it. There is no "this date and all later ones". A date changed in the same
-instant someone else reschedules the series can still be stranded.
+instant someone else reschedules the series can still be stranded. A series with an end
+can have every date skipped: it then shows nowhere, Trash included, since it was never deleted.
 
 ### 3. Day-dependent views refresh at local midnight via `useLocalDay()`
 
