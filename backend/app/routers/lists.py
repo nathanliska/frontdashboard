@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
@@ -17,6 +18,7 @@ from app.schemas.lists import (
     ItemReorder,
     ListCreate,
     ListDetailResponse,
+    ListItemAssigneeResponse,
     ListItemCreate,
     ListItemResponse,
     ListItemUpdate,
@@ -32,6 +34,7 @@ from app.services.dashboard_widgets import remove_list_widgets
 from app.services.quota import assert_under_quota, limit_message
 from app.services.retention import purge_list
 from app.services.shares import (
+    dashboard_audience_user_ids,
     dashboard_managed_permissions_response,
     list_accessible_dashboard_ids,
     load_dashboard_access,
@@ -86,9 +89,33 @@ async def _mutated_list_response(db: AsyncSession, lst: List, item_count: int) -
     return _list_response(lst, item_count)
 
 
+async def _item_responses(db: AsyncSession, items: list[ListItem]) -> list[ListItemResponse]:
+    """Build responses for loaded items, resolving every assignee's name in at most one query."""
+    assigned = {item.assigned_to for item in items} - {None}
+    names: dict[uuid.UUID, str] = {}
+    if assigned:
+        rows = await db.execute(select(User.id, User.display_name).where(User.id.in_(assigned)))
+        names = {user_id: display_name for user_id, display_name in rows.all()}
+
+    def assignee(item: ListItem) -> ListItemAssigneeResponse | None:
+        if item.assigned_to is None:
+            return None
+        return ListItemAssigneeResponse(user_id=item.assigned_to, display_name=names[item.assigned_to])
+
+    columns = ListItemResponse.model_fields.keys() - {"assignee"}
+    return [ListItemResponse(**{name: getattr(item, name) for name in columns}, assignee=assignee(item)) for item in items]
+
+
 async def _item_response(db: AsyncSession, item: ListItem) -> ListItemResponse:
     await db.refresh(item)
-    return ListItemResponse.model_validate(item)
+    (response,) = await _item_responses(db, [item])
+    return response
+
+
+def _assert_assignable(user_id: uuid.UUID | None, dashboard: Dashboard, shares: list[ResourceShare]) -> None:
+    """Refuse an assignee who is not on the dashboard, which would also reveal a stranger's name."""
+    if user_id is not None and user_id not in dashboard_audience_user_ids(dashboard, shares):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="An item can only be assigned to a member of the dashboard")
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=ListResponse)
@@ -274,8 +301,8 @@ async def list_list_details(
         select(ListItem).where(ListItem.list_id.in_([lst.id for lst in lists])).order_by(ListItem.sort_order, ListItem.created_at)
     )
     items_by_list: dict[uuid.UUID, list[ListItemResponse]] = {lst.id: [] for lst in lists}
-    for item in items_result.scalars().all():
-        items_by_list[item.list_id].append(ListItemResponse.model_validate(item))
+    for item in await _item_responses(db, list(items_result.scalars().all())):
+        items_by_list[item.list_id].append(item)
 
     return [ListDetailResponse(**_list_fields(lst, len(items_by_list[lst.id])), items=items_by_list[lst.id]) for lst in lists]
 
@@ -400,7 +427,7 @@ async def get_list(
     lst, _dashboard, _shares, _role = await _get_list_access(list_id, current_user, db)
     items_result = await db.execute(select(ListItem).where(ListItem.list_id == list_id).order_by(ListItem.sort_order, ListItem.created_at))
     items = list(items_result.scalars().all())
-    return ListDetailResponse(**_list_fields(lst, len(items)), items=[ListItemResponse.model_validate(item) for item in items])
+    return ListDetailResponse(**_list_fields(lst, len(items)), items=await _item_responses(db, items))
 
 
 @router.patch("/{list_id}", response_model=ListResponse)
@@ -492,6 +519,7 @@ async def create_item(
         lock_for_update=True,
     )
     permissions.assert_can_edit(role)
+    _assert_assignable(body.assigned_to, dashboard, shares)
     await assert_under_quota(
         db,
         model=ListItem,
@@ -527,6 +555,11 @@ async def create_item(
     # Built before the commit so the event can carry the whole row: a client holding the list
     # appends it instead of reading the list and the agenda again.
     response = await _item_response(db, item)
+    payload: dict[str, Any] = {"text": item.text, "list_id": str(list_id), "list_name": lst.name}
+    # A person's name stays out of the activity log, which outlives their account. Without the row,
+    # a client reads the list instead.
+    if item.assigned_to is None:
+        payload["item"] = response.model_dump(mode="json")
     await commit_event(
         db,
         event_type=EventType.list_item_created,
@@ -535,12 +568,7 @@ async def create_item(
         shares=shares,
         entity_type="list_item",
         entity_id=item.id,
-        payload={
-            "text": item.text,
-            "list_id": str(list_id),
-            "list_name": lst.name,
-            "item": response.model_dump(mode="json"),
-        },
+        payload=payload,
         client_id=client_id,
     )
     return response
@@ -571,14 +599,26 @@ async def update_item(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found")
 
     permissions.assert_can_edit(role)
+    # Whoever it is already assigned to stays legal after leaving, so sending them back is no error.
+    if body.assigned_to != item.assigned_to:
+        _assert_assignable(body.assigned_to, dashboard, shares)
 
     for field in body.model_fields_set:
         setattr(item, field, getattr(body, field))
     item.updated_by = current_user.id
 
-    # Read off the body, not the ORM object: each field is a plain setattr of an already-validated
-    # value, and the instance is flush-expired.
-    changed_values = body.model_dump(mode="json", include=body.model_fields_set)
+    payload: dict[str, Any] = {
+        "list_id": str(list_id),
+        "list_name": lst.name,
+        "text": item.text,
+        "fields": list(body.model_fields_set),
+    }
+    # Left out when the assignee changed: their name stays out of the activity log, and a client
+    # without the new values reads the list instead of showing the old person.
+    if "assigned_to" not in body.model_fields_set:
+        # Read off the body, not the ORM object: each field is a plain setattr of an
+        # already-validated value, and the instance is flush-expired.
+        payload["values"] = body.model_dump(mode="json", include=body.model_fields_set)
 
     await commit_event(
         db,
@@ -588,13 +628,7 @@ async def update_item(
         shares=shares,
         entity_type="list_item",
         entity_id=item.id,
-        payload={
-            "list_id": str(list_id),
-            "list_name": lst.name,
-            "text": item.text,
-            "fields": list(body.model_fields_set),
-            "values": changed_values,
-        },
+        payload=payload,
         client_id=client_id,
     )
     return await _item_response(db, item)

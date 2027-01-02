@@ -174,8 +174,11 @@ export const ListType = z.enum(["checklist", "grocery", "todo"]);
 export type ListCreate = z.infer<typeof ListCreate>;
 export const ListCreate = z.object({ dashboard_id: z.uuid(), list_type: ListType, name: z.string().min(1).max(200) }).catchall(z.unknown());
 
+export type ListItemAssigneeResponse = z.infer<typeof ListItemAssigneeResponse>;
+export const ListItemAssigneeResponse = z.object({ display_name: z.string(), user_id: z.uuid() }).catchall(z.unknown());
+
 export type ListItemResponse = z.infer<typeof ListItemResponse>;
-export const ListItemResponse = z.object({ assigned_to: z.uuid().nullable(), category: z.string().nullable(), checked: z.boolean(), created_at: z.iso.datetime(), created_by: z.uuid(), due_date: z.iso.date().nullable(), id: z.uuid(), list_id: z.uuid(), priority: ItemPriority.nullable(), sort_order: z.number().int(), text: z.string(), updated_at: z.iso.datetime() }).catchall(z.unknown());
+export const ListItemResponse = z.object({ assigned_to: z.uuid().nullable(), assignee: ListItemAssigneeResponse.nullable(), category: z.string().nullable(), checked: z.boolean(), created_at: z.iso.datetime(), created_by: z.uuid(), due_date: z.iso.date().nullable(), id: z.uuid(), list_id: z.uuid(), priority: ItemPriority.nullable(), sort_order: z.number().int(), text: z.string(), updated_at: z.iso.datetime() }).catchall(z.unknown());
 
 export type ListDetailResponse = z.infer<typeof ListDetailResponse>;
 export const ListDetailResponse = z.object({ created_at: z.iso.datetime(), created_by: z.uuid(), dashboard_id: z.uuid(), id: z.uuid(), item_count: z.number().int(), items: z.array(ListItemResponse), list_type: ListType, name: z.string(), sort_order: z.number().int(), updated_at: z.iso.datetime() }).catchall(z.unknown());

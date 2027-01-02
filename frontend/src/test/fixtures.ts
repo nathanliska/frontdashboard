@@ -73,6 +73,7 @@ export function makeListItem(overrides: Partial<ListItem> = {}): ListItem {
     priority: null,
     category: null,
     assigned_to: null,
+    assignee: null,
     created_by: 'user-1',
     created_at: '2026-04-21T00:00:00Z',
     updated_at: '2026-04-21T00:00:00Z',

@@ -1,24 +1,39 @@
-import { CalendarPlus, GripVertical, Pencil, Trash2 } from 'lucide-react'
+import { CalendarPlus, GripVertical, Pencil, Trash2, UserRound } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ListItem } from '../../api/lists'
-import { dateKey, formatCalendarDay, startOfDay } from '../../utils/calendar/calendarUtils'
 import { cn } from '../../utils/shared/cn'
+import { ParticipantDots } from '../calendar/ParticipantDots'
 import { OverflowMenu } from '../ui/OverflowMenu'
+import { describeDueDay } from './dueDay'
 import type { SortableRow } from './SortableList'
+
+const DUE_TONE = {
+  overdue: 'bg-red-500/10 text-red-400 enabled:hover:bg-red-500/20',
+  today: 'bg-amber-500/10 text-amber-300 enabled:hover:bg-amber-500/20',
+  neutral: 'bg-zinc-800 text-zinc-400 enabled:hover:text-zinc-200',
+} as const
 
 export function ListItemRow({
   item,
+  todayKey,
   onToggleChecked,
   onRename,
   onSetDueDate,
+  onAssign,
+  shared,
   onDelete,
   sortable,
   readOnly = false,
 }: {
   item: ListItem
+  /** The local day due dates are read against, kept current across midnight by the page. */
+  todayKey: string
   onToggleChecked: (itemId: string, checked: boolean) => Promise<void>
   onRename: (itemId: string, text: string) => Promise<void>
   onSetDueDate: (itemId: string, dueDate: string | null) => Promise<void>
+  onAssign: (itemId: string) => void
+  /** Whether anyone else is on the dashboard. Alone, only an item that has someone offers it. */
+  shared: boolean
   onDelete: (itemId: string) => void
   /** Absent, the row keeps the handle's footprint anyway, so every row's controls line up. */
   sortable?: SortableRow
@@ -32,6 +47,9 @@ export function ListItemRow({
   // before the date could be chosen.
   const [pickingDate, setPickingDate] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const assignable = shared || item.assignee !== null
+  const due = item.due_date ? describeDueDay(item.due_date, item.checked, todayKey) : null
 
   useEffect(() => {
     if (!editing) return
@@ -131,6 +149,21 @@ export function ListItemRow({
           onToggle={() => void onToggleChecked(item.id, !item.checked)}
         />
       )}
+      {item.assignee &&
+        (readOnly ? (
+          <span className="my-3 flex shrink-0 sm:my-1.5">
+            <ParticipantDots participants={[item.assignee]} />
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onAssign(item.id)}
+            aria-label={`Assigned to ${item.assignee.display_name}. Change`}
+            className="my-1.5 flex size-8 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-zinc-800 sm:my-0"
+          >
+            <ParticipantDots participants={[item.assignee]} />
+          </button>
+        ))}
       {pickingDate && !readOnly ? (
         <input
           // The input replaces a button the user just activated, so focus has to follow it —
@@ -150,7 +183,7 @@ export function ListItemRow({
           aria-label="Due date"
           className="my-2.5 min-h-6 shrink-0 bg-zinc-800 border border-zinc-700 rounded px-1.5 py-0.5 text-xs text-zinc-100 focus:outline-none focus:border-zinc-500 sm:my-1"
         />
-      ) : item.due_date ? (
+      ) : due ? (
         <button
           type="button"
           disabled={readOnly}
@@ -158,14 +191,10 @@ export function ListItemRow({
           aria-label={readOnly ? `Due ${item.due_date}` : `Due ${item.due_date}. Change due date`}
           className={cn(
             'my-2.5 sm:my-1 shrink-0 min-h-6 rounded px-1.5 py-0.5 text-[11px] tabular-nums transition-colors',
-            // Overdue only matters while the item is outstanding — a checked item is done, and
-            // colouring it red says it still needs attention.
-            !item.checked && item.due_date < dateKey(startOfDay(new Date()))
-              ? 'bg-red-500/10 text-red-400 enabled:hover:bg-red-500/20'
-              : 'bg-zinc-800 text-zinc-400 enabled:hover:text-zinc-200',
+            DUE_TONE[due.tone],
           )}
         >
-          {formatCalendarDay(item.due_date)}
+          {due.label}
         </button>
       ) : readOnly ? null : (
         <button
@@ -182,6 +211,9 @@ export function ListItemRow({
           label={`Actions for ${item.text}`}
           items={[
             { label: 'Edit item', icon: Pencil, onSelect: startEditing },
+            ...(assignable
+              ? [{ label: 'Assign to…', icon: UserRound, onSelect: () => onAssign(item.id) }]
+              : []),
             {
               label: 'Delete item',
               icon: Trash2,

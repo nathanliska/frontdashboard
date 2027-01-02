@@ -30,6 +30,7 @@ export type AgendaItem =
       listId: string
       listName: string
       priority: ListItem['priority']
+      assignee: ListItem['assignee']
       status: 'overdue' | 'today'
     }
 
@@ -88,6 +89,7 @@ function listItemToAgendaItem(
     listId: list.id,
     listName: list.name,
     priority: item.priority,
+    assignee: item.assignee,
     status: item.due_date < todayKey ? 'overdue' : 'today',
   }
 }

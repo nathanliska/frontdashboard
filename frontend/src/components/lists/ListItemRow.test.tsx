@@ -9,12 +9,13 @@ function renderRow(item = makeListItem({ text: 'Buy milk' }), overrides = {}) {
     onToggleChecked: vi.fn().mockResolvedValue(undefined),
     onRename: vi.fn().mockResolvedValue(undefined),
     onSetDueDate: vi.fn().mockResolvedValue(undefined),
+    onAssign: vi.fn(),
     onDelete: vi.fn(),
     ...overrides,
   }
   render(
     <ul>
-      <ListItemRow item={item} {...handlers} />
+      <ListItemRow item={item} todayKey="2026-04-21" shared={false} {...handlers} />
     </ul>,
   )
   return { ...handlers, item }

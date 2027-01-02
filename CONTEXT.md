@@ -86,6 +86,7 @@ _Last updated: 2026-12-22_
 **Lists** — [FDR-005](docs/fdr/FDR-005-lists.md)
 - Master/detail UI with nested routes and mobile slide nav; items carry check, due date, priority,
   category, assignee and a manual sort order, which is the only stored order.
+- **Assign an item** to one dashboard member; their dot shows on the list, its widget and the agenda.
 - Deleting a list moves it to the trash (30 days, restorable; the sidebar's **Active/Trash**
   selector lists it). Deleting an item hides it at once with **Undo** on the toast; the row is
   removed outright once that lapses.
@@ -98,8 +99,9 @@ _Last updated: 2026-12-22_
 - **A dashboard's lists load in one request** (`GET /lists/details`), shared by its list and
   agenda widgets.
 - **List events carry their new state** — reorder, item check/update, item create and item delete
-  — so another client patches its cache with no follow-up GET. A client that does not hold the
-  list, or holds it stale, reads instead ([ADR-006](docs/adr/ADR-006-rest-fetch-sse-patch.md)).
+  — so another client patches its cache with no follow-up GET. An assignment alone is read back, as
+  is a list the client does not hold, or holds stale
+  ([ADR-006](docs/adr/ADR-006-rest-fetch-sse-patch.md)).
 
 **Calendar** — [FDR-006](docs/fdr/FDR-006-calendar-and-events.md)
 - Day/week/month views; a full event editor with all-day events, timezones and ready-made repeats

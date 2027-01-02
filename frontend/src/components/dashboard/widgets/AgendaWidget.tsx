@@ -115,6 +115,9 @@ function AgendaRow({ item }: { item: AgendaItem }) {
             {item.type === 'event' && (
               <ParticipantDots participants={item.occurrence.participants} size="xs" />
             )}
+            {item.type === 'reminder' && item.assignee && (
+              <ParticipantDots participants={[item.assignee]} size="xs" />
+            )}
           </div>
         </div>
       </div>
