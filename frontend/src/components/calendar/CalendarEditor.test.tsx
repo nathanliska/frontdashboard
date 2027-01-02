@@ -182,6 +182,124 @@ describe('date and times', () => {
   })
 })
 
+describe('typing the start by keyboard', () => {
+  // What a browser reports for each key: blank while a part is unfinished, then the year growing.
+  const TYPED_DATE = ['', '2026-09-01', '2026-09-15', '0002-09-15', '0020-09-15', '0202-09-15']
+  const type = (label: string, values: string[]) => {
+    for (const value of values)
+      fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  }
+
+  it.each([
+    ['a timed event', '2026-08-05T09:00', '2026-08-05T10:30', false, '2026-09-15T10:30'],
+    ['an event past midnight', '2026-08-05T09:00', '2026-08-06T01:00', false, '2026-09-16T01:00'],
+    ['a three-day event', '2026-08-05T00:00', '2026-08-08T00:00', true, '2026-09-18T00:00'],
+  ])('keeps the length of %s', async (_, startsAt, endsAt, allDay, expected) => {
+    const editor = renderEditor(makeDraft({ startsAt, endsAt, allDay }))
+
+    type('Start date', [...TYPED_DATE, '2026-09-15'])
+
+    expect(await editor.submitted()).toMatchObject({ endsAt: expected })
+  })
+
+  it('keeps the length when a start time is typed', () => {
+    const editor = renderEditor()
+
+    type('Start time', ['', '14:00'])
+
+    expect(editor.endTime()).toBe('15:30')
+  })
+
+  it('leaves the end and the layout alone until the date is whole', () => {
+    renderEditor()
+
+    for (const value of TYPED_DATE.filter((typed) => !typed.startsWith('2026'))) {
+      type('Start date', [value])
+      expect(screen.queryByLabelText('End date')).toBeNull()
+      expect(screen.getByText('1 hr 30 min')).toBeInTheDocument()
+    }
+  })
+
+  it('keeps an end picked while the start was blank', () => {
+    const editor = renderEditor()
+
+    type('Start time', [''])
+    type('End time', ['16:00'])
+    type('Start time', ['14:00'])
+
+    expect(editor.endTime()).toBe('16:00')
+  })
+
+  it('takes a typed all-day end, whatever it reads as on the way', async () => {
+    const editor = renderEditor(
+      makeDraft({ startsAt: '2026-12-20T00:00', endsAt: '2026-12-21T00:00', allDay: true }),
+    )
+
+    // Month first, so the same year's January comes before the start.
+    for (const value of ['', '2026-01-20', '2026-01-05', '0002-01-05', '0202-01-05']) {
+      type('End date', [value])
+      expect(screen.getByLabelText('End date')).toHaveValue(value)
+      expect(screen.getByLabelText('End date')).toBeInvalid()
+    }
+    type('End date', ['2027-01-05'])
+
+    expect(screen.getByLabelText('End date')).toBeValid()
+    expect(await editor.submitted()).toMatchObject({ endsAt: '2027-01-06T00:00' })
+  })
+
+  it.each([
+    ['the start moves', () => type('Start date', ['2026-08-01'])],
+    [
+      'All day is switched off and on',
+      () => {
+        fireEvent.click(screen.getByLabelText('All day'))
+        fireEvent.click(screen.getByLabelText('All day'))
+      },
+    ],
+  ])('shows the end that would be saved once %s', async (_, act) => {
+    const editor = renderEditor(
+      makeDraft({ startsAt: '2026-08-05T00:00', endsAt: '2026-08-06T00:00', allDay: true }),
+    )
+    type('End date', ['2026-08-03'])
+
+    act()
+
+    const shown = (screen.getByLabelText('End date') as HTMLInputElement).value
+    const { startsAt, endsAt } = await editor.submitted()
+    expect(shown).toBe(startsAt.slice(0, 10))
+    expect(endsAt).toBe(`${startsAt.slice(0, 8)}0${Number(startsAt.slice(8, 10)) + 1}T00:00`)
+  })
+
+  it('keeps focus in the end time while the start is blank', () => {
+    renderEditor()
+    type('Start time', [''])
+    const endTime = screen.getByLabelText('End time')
+    endTime.focus()
+
+    type('End time', ['16:00'])
+
+    expect(document.activeElement).toBe(screen.getByLabelText('End time'))
+  })
+
+  it.each([false, true])('refuses a year of five digits (all day: %s)', (allDay) => {
+    renderEditor(makeDraft({ endsAt: '2026-08-06T10:00', allDay }))
+
+    for (const field of ['Start date', 'End date']) {
+      type(field, ['20271-01-05'])
+      expect(screen.getByLabelText(field)).toBeInvalid()
+    }
+  })
+
+  it('refuses a year left half typed', () => {
+    renderEditor()
+
+    type('Start date', ['0999-09-15'])
+    expect(screen.getByLabelText('Start date')).toBeInvalid()
+    type('Start date', ['1000-09-15'])
+    expect(screen.getByLabelText('Start date')).toBeValid()
+  })
+})
+
 describe('repeat', () => {
   const pick = (value: string) =>
     fireEvent.change(screen.getByLabelText('Repeat'), { target: { value } })

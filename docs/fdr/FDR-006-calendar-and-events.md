@@ -65,13 +65,16 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
   and timezone only when one of those fields changed, so renaming an event from another timezone
   sends none of them. A change to any of them saves the schedule in the editor's timezone.
 - **Duration is read out, not set.** The end time is what you edit; the gap beside it ("1 hr 30
-  min") is derived, and moving the start carries it along. A separate duration control was dropped:
-  as a second way to set the end, with its own units and partly typed states, it cost more than it
-  saved. The end date shows only when an event ends on another day, or on request, so the
-  single-day common case is one date and two times. With it, the times split into Start and End
-  rows, each holding its own date and time. A start-time edit that carries the end across midnight
-  switches layouts mid-edit; the field keeps focus but returns to its hour segment. Accepted: nothing
-  is lost, and keeping one element across both layouts would mean a CSS-ordered grid for a rare edit.
+  min") is derived, and moving the start carries it along. Typed by keyboard, a start is blank or in
+  the year 0002 between keys: the end waits for a whole one, and a year before 1000 is refused. An
+  all-day end is likewise left as typed until it is whole and not before the start. A separate
+  duration control was dropped: as a second way to set the end, with its own units and partly typed
+  states, it cost more than it saved. The end date shows only when an event ends on another day, or
+  on request, so the single-day common case is one date and two times. With it, the times split into
+  Start and End rows, each holding its own date and time. A start-time edit that carries the end
+  across midnight switches layouts mid-edit; the field keeps focus but returns to its hour segment.
+  Accepted: nothing is lost, and keeping one element across both layouts would mean a CSS-ordered
+  grid for a rare edit.
 - **A repeat cannot end before it starts.** An end date earlier than the start date is refused on
   the field and blocks saving, rather than being sent for the server to reject.
 - **All-day means whole local days.** The editor takes a start and end date (shown inclusive —
