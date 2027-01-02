@@ -4,15 +4,19 @@ import type { CalendarEventParticipantResponse } from '../../api/generated/contr
 import {
   type CalendarEditorDraft,
   daysBetweenDateValues,
+  draftsDiffer,
   type EditorMode,
   exclusiveAllDayEnd,
   formatRecurrenceSummary,
   getRecurringOverlapWarning,
   inclusiveAllDayEndDate,
   type RecurrenceMode,
+  type RepeatChoice,
+  type RepeatRule,
+  repeatChoiceFromDraft,
+  repeatPresetRule,
   shiftDateValue,
   syncCreateDraftToSelectedDate,
-  toMondayWeekday,
 } from '../../utils/calendar/calendarEditorDraftUtils'
 import {
   formatDuration,
@@ -34,6 +38,7 @@ export const CalendarEditor = memo(function CalendarEditor({
   dashboardId = null,
   initialParticipants = [],
   onClose,
+  onUnsavedChange,
   onSubmit,
 }: {
   mode: EditorMode
@@ -42,7 +47,10 @@ export const CalendarEditor = memo(function CalendarEditor({
   activeDashboardName?: string
   dashboardId?: string | null
   initialParticipants?: CalendarEventParticipantResponse[]
+  /** Asks to close; whoever owns the dialog decides, knowing what `onUnsavedChange` last said. */
   onClose: () => void
+  /** Told whether closing now would lose an edit, when that changes. */
+  onUnsavedChange?: (unsaved: boolean) => void
   onSubmit: (draft: CalendarEditorDraft) => Promise<void>
 }) {
   const [title, setTitle] = useState(initialDraft.title)
@@ -53,6 +61,7 @@ export const CalendarEditor = memo(function CalendarEditor({
   const [startsAt, setStartsAt] = useState(initialDraft.startsAt)
   const [endsAt, setEndsAt] = useState(initialDraft.endsAt)
   const [allDay, setAllDay] = useState(initialDraft.allDay)
+  const [repeatChoice, setRepeatChoice] = useState(() => repeatChoiceFromDraft(initialDraft))
   const [recurrenceMode, setRecurrenceMode] = useState<RecurrenceMode>(initialDraft.recurrenceMode)
   const [recurrenceInterval, setRecurrenceInterval] = useState(initialDraft.recurrenceInterval)
   const [recurrenceWeekdays, setRecurrenceWeekdays] = useState(initialDraft.recurrenceWeekdays)
@@ -112,13 +121,37 @@ export const CalendarEditor = memo(function CalendarEditor({
   // Shown only where the controls don't already read as the sentence: picked weekdays or an end
   // date. Never beside an error, where it would describe a schedule that can't be saved.
   const showRecurrenceSummary =
-    (recurrenceMode === 'weekly' || Boolean(recurrenceEndsOn)) && !recurrenceEndError
+    repeatChoice === 'custom' &&
+    (recurrenceMode === 'weekly' || Boolean(recurrenceEndsOn)) &&
+    !recurrenceEndError
   const recurrenceSummary = formatRecurrenceSummary(
     recurrenceMode,
     recurrenceIntervalNumber,
     recurrenceWeekdays,
     recurrenceEndsOn,
   )
+
+  const draft: CalendarEditorDraft = {
+    title,
+    description,
+    eventLocation,
+    startsAt,
+    endsAt,
+    allDay,
+    recurrenceMode,
+    recurrenceInterval,
+    recurrenceWeekdays,
+    recurrenceEndsOn,
+    participants,
+    tagId,
+  }
+  // A new event is moved to the picked day as it opens, which is not an edit anyone made.
+  const untouchedDraft =
+    mode === 'create' && selectedDate
+      ? { ...initialDraft, ...syncCreateDraftToSelectedDate({ ...initialDraft, selectedDate }) }
+      : initialDraft
+  const unsaved = draftsDiffer(draft, untouchedDraft)
+  useEffect(() => onUnsavedChange?.(unsaved), [onUnsavedChange, unsaved])
 
   const syncSelectedCreateDate = useEffectEvent((nextSelectedDate: Date) => {
     const syncedDraft = syncCreateDraftToSelectedDate({
@@ -150,11 +183,23 @@ export const CalendarEditor = memo(function CalendarEditor({
     })
   }
 
-  // Read from the date alone: a cleared time leaves the datetime invalid, and its weekday NaN.
   function seedWeekday(mode: RecurrenceMode, date: string) {
-    if (mode === 'weekly' && recurrenceWeekdays.length === 0 && isDateValue(date)) {
-      setRecurrenceWeekdays([toMondayWeekday(new Date(`${date}T00:00`).getDay())])
+    if (mode === 'weekly' && recurrenceWeekdays.length === 0) {
+      setRecurrenceWeekdays(repeatPresetRule('weekly', date).recurrenceWeekdays)
     }
+  }
+
+  function handleRepeatChoiceChange(choice: RepeatChoice) {
+    setRepeatChoice(choice)
+    // Custom starts from the rule it was opened on, or from weekly when there was none.
+    if (choice === 'custom' && isRepeating) return
+    applyRepeatRule(repeatPresetRule(choice === 'custom' ? 'weekly' : choice, startDate))
+  }
+
+  function applyRepeatRule(rule: RepeatRule) {
+    setRecurrenceMode(rule.recurrenceMode)
+    setRecurrenceInterval(rule.recurrenceInterval)
+    setRecurrenceWeekdays(rule.recurrenceWeekdays)
   }
 
   function handleStartsAtChange(value: string) {
@@ -165,7 +210,9 @@ export const CalendarEditor = memo(function CalendarEditor({
       setEndsAt(exclusiveAllDayEnd(shiftDateValue(value.slice(0, 10), spanDays)))
     }
     setStartsAt(value)
-    seedWeekday(recurrenceMode, value.slice(0, 10))
+    // The menu names the new date's weekday at once, so the rule has to move with it.
+    if (repeatChoice === 'custom') seedWeekday(recurrenceMode, value.slice(0, 10))
+    else applyRepeatRule(repeatPresetRule(repeatChoice, value.slice(0, 10)))
     if (!allDay && durationMinutes != null && durationMinutes > 0) {
       const newEnd = new Date(value)
       if (!Number.isNaN(newEnd.getTime())) {
@@ -206,18 +253,8 @@ export const CalendarEditor = memo(function CalendarEditor({
     setSubmitting(true)
     try {
       await onSubmit({
-        title,
-        description,
-        eventLocation,
-        startsAt,
+        ...draft,
         endsAt: allDay ? exclusiveAllDayEnd(allDayEndDate) : endsAt,
-        allDay,
-        recurrenceMode,
-        recurrenceInterval,
-        recurrenceWeekdays,
-        recurrenceEndsOn,
-        participants,
-        tagId,
       })
     } finally {
       setSubmitting(false)
@@ -380,13 +417,15 @@ export const CalendarEditor = memo(function CalendarEditor({
         </div>
 
         <CalendarEditorRepeatSection
+          repeatChoice={repeatChoice}
+          startDate={startDate}
           recurrenceMode={recurrenceMode}
           recurrenceInterval={recurrenceInterval}
           recurrenceEndsOn={recurrenceEndsOn}
-          recurrenceEndsOnMin={startDate}
           recurrenceEndError={recurrenceEndError}
           recurrenceWeekdays={recurrenceWeekdays}
           recurrenceSummary={showRecurrenceSummary ? recurrenceSummary : ''}
+          onRepeatChoiceChange={handleRepeatChoiceChange}
           onRecurrenceIntervalChange={handleRecurrenceIntervalChange}
           onRecurrenceModeChange={handleRecurrenceModeChange}
           onRecurrenceEndsOnChange={setRecurrenceEndsOn}

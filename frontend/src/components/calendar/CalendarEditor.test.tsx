@@ -71,6 +71,44 @@ describe('opening the editor', () => {
   })
 })
 
+it('does not call a new event edited because it opened on the picked day', () => {
+  const onUnsavedChange = vi.fn()
+  render(
+    <CalendarEditor
+      mode="create"
+      initialDraft={makeDraft({ title: '' })}
+      selectedDate={new Date(2026, 7, 7)}
+      onClose={vi.fn()}
+      onUnsavedChange={onUnsavedChange}
+      onSubmit={vi.fn()}
+    />,
+  )
+  expect(screen.getByLabelText('Start date')).toHaveValue('2026-08-07')
+  expect(onUnsavedChange).toHaveBeenLastCalledWith(false)
+
+  fireEvent.change(screen.getByLabelText('End time'), { target: { value: '11:00' } })
+  expect(onUnsavedChange).toHaveBeenLastCalledWith(true)
+})
+
+it.each<[string, Partial<CalendarEditorDraft>]>([
+  ['a ready-made repeat', { recurrenceMode: 'weekly', recurrenceWeekdays: [2] }],
+  ['a custom repeat', { recurrenceMode: 'weekly', recurrenceWeekdays: [0, 3] }],
+  ['all day', { startsAt: '2026-08-14T00:00', endsAt: '2026-08-17T00:00', allDay: true }],
+])('does not call an existing event edited as it opens: %s', (_, event) => {
+  const onUnsavedChange = vi.fn()
+  render(
+    <CalendarEditor
+      mode="edit"
+      initialDraft={makeDraft({ ...event, participants: ['kim'], tagId: 'tag-1' })}
+      onClose={vi.fn()}
+      onUnsavedChange={onUnsavedChange}
+      onSubmit={vi.fn()}
+    />,
+  )
+  expect(onUnsavedChange).toHaveBeenCalledWith(false)
+  expect(onUnsavedChange).not.toHaveBeenCalledWith(true)
+})
+
 describe('schedule error', () => {
   it('ties the error to the end field and announces it', () => {
     const { endTime } = renderEditor()
@@ -145,42 +183,68 @@ describe('date and times', () => {
 })
 
 describe('repeat', () => {
-  it('picks the weekly cadence from one menu, starting on the event weekday', async () => {
+  const pick = (value: string) =>
+    fireEvent.change(screen.getByLabelText('Repeat'), { target: { value } })
+  const picked = () =>
+    (screen.getByLabelText('Repeat') as HTMLSelectElement).selectedOptions[0].textContent
+
+  it('moves a ready-made weekly repeat to the weekday of a new date, as its wording does', async () => {
     const editor = renderEditor()
-
-    fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'weekly' } })
-
+    pick('biweekly')
     // 5 August 2026 is a Wednesday.
-    expect(screen.getByRole('button', { name: 'Wed' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Thu' })).toHaveTextContent('Th')
+    expect(picked()).toBe('Every other Wednesday')
+    expect(screen.queryByLabelText('Repeat interval')).toBeNull()
+
+    // Cleared on the way to being retyped, which must not leave the old weekday behind.
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-08-04' } })
+
+    expect(picked()).toBe('Every other Tuesday')
     expect(await editor.submitted()).toMatchObject({
       recurrenceMode: 'weekly',
-      recurrenceWeekdays: [2],
+      recurrenceInterval: '2',
+      recurrenceWeekdays: [1],
     })
   })
 
-  it('spells the schedule out only where the controls do not already read as it', () => {
-    renderEditor(makeDraft({ recurrenceMode: 'daily', recurrenceInterval: '2' }))
-    expect(screen.queryByText('Every other day')).toBeNull()
+  it('opens Custom on the rule it was chosen over, and leaves its weekdays alone', async () => {
+    const editor = renderEditor()
+    pick('weekdays')
+    pick('custom')
+    expect(screen.getByRole('button', { name: 'Mon' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Sat' })).toHaveAttribute('aria-pressed', 'false')
 
-    fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'weekly' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Fri' }))
+    fireEvent.change(screen.getByLabelText('Repeat interval'), { target: { value: '3' } })
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-08-08' } })
 
-    expect(screen.getByText('Every other Wednesday')).toBeInTheDocument()
+    expect(
+      screen.getByText('Every 3 weeks on Monday, Tuesday, Wednesday, and Thursday'),
+    ).toBeInTheDocument()
+    expect(await editor.submitted()).toMatchObject({
+      recurrenceInterval: '3',
+      recurrenceWeekdays: [0, 1, 2, 3],
+    })
   })
 
-  it('takes the weekday from the start date even while the start time is cleared', async () => {
-    const editor = renderEditor()
+  it('starts Custom weekly on the event weekday, even while the start time is cleared', () => {
+    renderEditor()
     fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '' } })
+    pick('custom')
 
-    fireEvent.change(screen.getByLabelText('Repeat'), { target: { value: 'weekly' } })
-
+    expect(screen.getByLabelText('Repeat unit')).toHaveValue('weekly')
     expect(screen.getByRole('button', { name: 'Wed' })).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.change(screen.getByLabelText('Start time'), { target: { value: '09:00' } })
-    expect(await editor.submitted()).toMatchObject({ recurrenceWeekdays: [2] })
+  })
+
+  it('opens an event on Custom when no ready-made repeat is exactly its rule', () => {
+    renderEditor(makeDraft({ recurrenceMode: 'weekly', recurrenceWeekdays: [0] }))
+
+    expect(picked()).toBe('Custom')
+    expect(screen.getByRole('button', { name: 'Mon' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('lets the interval be cleared to retype, and holds it to the API ceiling', () => {
-    renderEditor(makeDraft({ recurrenceMode: 'daily' }))
+    renderEditor(makeDraft({ recurrenceMode: 'daily', recurrenceInterval: '3' }))
     const interval = screen.getByLabelText('Repeat interval')
 
     fireEvent.change(interval, { target: { value: '' } })

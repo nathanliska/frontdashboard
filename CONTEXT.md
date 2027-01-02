@@ -102,8 +102,9 @@ _Last updated: 2026-12-22_
   list, or holds it stale, reads instead ([ADR-006](docs/adr/ADR-006-rest-fetch-sse-patch.md)).
 
 **Calendar** — [FDR-006](docs/fdr/FDR-006-calendar-and-events.md)
-- Day/week/month views; a full event editor with weekly recurrence, all-day, timezones, and
-  per-occurrence overrides and cancellation.
+- Day/week/month views; a full event editor with all-day events, timezones and ready-made repeats
+  (or a custom rule), which asks before dropping unsaved changes. The API can also override or
+  cancel a single occurrence.
 - **Event details**: the Calendar page's day list is short cards; pressing one opens the notes, repeat
   pattern and people in full, with Edit and Delete for those who may.
 - Occurrences are expanded over a required window (max 366 days), which is a SQL predicate: a
@@ -140,8 +141,8 @@ _Last updated: 2026-12-22_
 - Streams revalidate their session every 30s and end when it is revoked.
 
 **UI primitives & accessibility**
-- All modals share one Radix-based `ui/Dialog`, and the confirm dialog takes `confirmLabel` and
-  `tone` so its button names the action. The notification panel is a Radix Popover; row
+- All modals share one Radix-based `ui/Dialog`, and the confirm dialog takes `confirmLabel`,
+  `cancelLabel` and `tone` so its buttons name the action. The notification panel is a Radix Popover; row
   actions live in a visible overflow menu (≥44px target) and hover-revealed actions also reveal
   on keyboard focus. Toasts announce through a persistent `role="status"` live region.
 - **Validation is attached to the field that failed**, not toasted: `ui/FormField` wires

@@ -5,10 +5,15 @@ import {
   buildEventUpdateFromDraft,
   type CalendarEditorDraft,
   createCalendarEditorDraftFromEvent,
+  createDefaultCalendarEditorDraft,
   daysBetweenDateValues,
+  draftsDiffer,
   exclusiveAllDayEnd,
   formatRecurrenceSummary,
   inclusiveAllDayEndDate,
+  repeatChoiceFromDraft,
+  repeatMenuOptions,
+  repeatPresetRule,
   shiftDateValue,
   syncCreateDraftToSelectedDate,
 } from './calendarEditorDraftUtils'
@@ -238,5 +243,88 @@ describe('all-day end date conversion', () => {
     expect(shiftDateValue('2026-08-31', 1)).toBe('2026-09-01')
     expect(shiftDateValue('2026-03-01', -1)).toBe('2026-02-28')
     expect(daysBetweenDateValues('2026-08-30', '2026-09-02')).toBe(3)
+  })
+})
+
+it('calls Monday to Friday "every weekday", but not at a longer interval', () => {
+  const workweek = [0, 1, 2, 3, 4]
+  expect(formatRecurrenceSummary('weekly', 1, workweek, '')).toBe('Every weekday')
+  expect(formatRecurrenceSummary('weekly', 2, workweek, '')).toMatch(/^Every other Monday, /)
+})
+
+describe('the repeat menu', () => {
+  const labels = (date: string) => repeatMenuOptions(date).map((option) => option.label)
+
+  it('is worded for the date picked, and in general terms without one', () => {
+    expect(labels('2026-12-31')).toEqual([
+      "Doesn't repeat",
+      'Every day',
+      'Every weekday, Monday to Friday',
+      'Every Thursday',
+      'Every other Thursday',
+      'Every month on the 31st',
+      'Every year on December 31',
+      'Custom',
+    ])
+    expect(labels('').slice(3, 7)).toEqual([
+      'Every week',
+      'Every other week',
+      'Every month',
+      'Every year',
+    ])
+  })
+
+  it.each([
+    [2, '2nd'],
+    [3, '3rd'],
+    [11, '11th'],
+    [12, '12th'],
+    [22, '22nd'],
+  ])('writes day %i as %s', (day, written) => {
+    const date = `2026-12-${String(day).padStart(2, '0')}`
+    expect(labels(date)).toContain(`Every month on the ${written}`)
+  })
+
+  it('opens every ready-made rule on its own entry, and any other on Custom', () => {
+    const date = '2026-12-31'
+    const open = (rule: Partial<CalendarEditorDraft>) =>
+      repeatChoiceFromDraft({
+        ...createDefaultCalendarEditorDraft(),
+        startsAt: `${date}T09:00`,
+        ...rule,
+      })
+
+    for (const { value } of repeatMenuOptions(date)) {
+      if (value !== 'custom') expect(open(repeatPresetRule(value, date))).toBe(value)
+    }
+    expect(open({ recurrenceMode: 'monthly', recurrenceInterval: '2' })).toBe('custom')
+    expect(open({ recurrenceMode: 'weekly', recurrenceWeekdays: [0, 3] })).toBe('custom')
+  })
+})
+
+describe('draftsDiffer', () => {
+  const base = {
+    ...createDefaultCalendarEditorDraft(new Date(2026, 3, 13)),
+    title: 'Dentist',
+    participants: ['kim', 'lee'],
+  }
+
+  it.each<[string, Partial<CalendarEditorDraft>]>([
+    ['stray spaces', { title: 'Dentist ' }],
+    ['people picked in another order', { participants: ['lee', 'kim'] }],
+    ['repeat fields left over from a repeat turned off', { recurrenceEndsOn: '2026-05-01' }],
+  ])('ignores %s', (_, change) => {
+    expect(draftsDiffer({ ...base, ...change }, base)).toBe(false)
+  })
+
+  it.each<[string, Partial<CalendarEditorDraft>]>([
+    ['a title', { title: 'Doctor' }],
+    ['a time', { startsAt: '2026-04-13T08:00' }],
+    ['all day', { allDay: true }],
+    ['a repeat', { recurrenceMode: 'daily' }],
+    ['a person', { participants: ['kim'] }],
+    ['a tag', { tagId: 'tag-1' }],
+  ])('notices %s', (_, change) => {
+    expect(draftsDiffer({ ...base, ...change }, base)).toBe(true)
   })
 })
