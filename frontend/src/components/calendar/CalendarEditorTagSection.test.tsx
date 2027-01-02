@@ -24,10 +24,19 @@ function Harness({ initial = null }: { initial?: string | null }) {
   return (
     <form onSubmit={onSubmit}>
       <CalendarEditorTagSection dashboardId="d1" selected={selected} onChange={setSelected} />
-      <output>{selected ?? 'none'}</output>
+      <output>{selected ?? 'untagged'}</output>
       <button type="submit">Save event</button>
     </form>
   )
+}
+
+const trigger = (name: string | RegExp = /^Tag: /) => screen.findByRole('button', { name })
+
+/** Open the tag menu and choose an entry, as `menuitem` for the two that are not tags. */
+async function choose(name: string, role: 'menuitemradio' | 'menuitem' = 'menuitemradio') {
+  fireEvent.pointerDown(await trigger())
+  fireEvent.click(await screen.findByRole(role, { name }))
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
 }
 
 describe('CalendarEditorTagSection', () => {
@@ -37,14 +46,15 @@ describe('CalendarEditorTagSection', () => {
     api.apiListTags.mockResolvedValue([BILLS])
   })
 
-  it('picks a tag, and picking it again clears it', async () => {
+  it('picks a tag from the menu, and No tag clears it', async () => {
     render(<Harness />)
-    const chip = await screen.findByRole('button', { name: 'Bills' })
-    fireEvent.click(chip)
+    await choose('Bills')
     expect(screen.getByRole('status')).toHaveTextContent('tag-1')
-    expect(chip).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click(chip)
-    expect(screen.getByRole('status')).toHaveTextContent('none')
+    expect(await trigger('Tag: Bills')).toHaveFocus()
+
+    await choose('No tag')
+    expect(screen.getByRole('status')).toHaveTextContent('untagged')
+    expect(await trigger('Tag: No tag')).toBeInTheDocument()
   })
 
   it('creates a tag from Enter without submitting the event, in a color not yet used', async () => {
@@ -52,8 +62,8 @@ describe('CalendarEditorTagSection', () => {
       .mockRejectedValueOnce(new Error('This dashboard already has a tag with that name'))
       .mockResolvedValueOnce({ id: 'tag-2', name: 'Chores', color: 'orange' })
     render(<Harness />)
-    fireEvent.click(await screen.findByRole('button', { name: '+ New tag' }))
-    const name = screen.getByRole('textbox', { name: 'Tag name' })
+    await choose('New tag', 'menuitem')
+    const name = await screen.findByRole('textbox', { name: 'Tag name' })
 
     fireEvent.change(name, { target: { value: 'bills' } })
     fireEvent.keyDown(name, { key: 'Enter' })
@@ -78,8 +88,9 @@ describe('CalendarEditorTagSection', () => {
         <Harness />
       </CalendarEditorDialog>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: '+ New tag' }))
-    const name = screen.getByRole('textbox', { name: 'Tag name' })
+    await choose('New tag', 'menuitem')
+    const name = await screen.findByRole('textbox', { name: 'Tag name' })
+    expect(name).toHaveFocus()
     fireEvent.change(name, { target: { value: 'Chores' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save event' }))
     expect(onSubmit).not.toHaveBeenCalled()
@@ -88,7 +99,7 @@ describe('CalendarEditorTagSection', () => {
 
     fireEvent.keyDown(name, { key: 'Escape' })
     expect(onClose).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: '+ New tag' })).toHaveFocus()
+    expect(await trigger()).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Save event' }))
     expect(onSubmit).toHaveBeenCalledOnce()
     fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' })
@@ -98,14 +109,18 @@ describe('CalendarEditorTagSection', () => {
   it('clears the pick when its tag is deleted from the list', async () => {
     api.apiDeleteTag.mockResolvedValue(undefined)
     render(<Harness initial="tag-1" />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit tags' }))
+    await choose('Edit tags', 'menuitem')
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Bills' }))
     await waitFor(() => expect(useConfirmStore.getState().open).toBe(true))
     useConfirmStore.getState()._accept()
 
     const dialog = screen.getByRole('dialog', { name: 'Edit tags' })
     expect(await within(dialog).findByText('No tags left.')).toBeInTheDocument()
-    expect(screen.getByRole('status', { hidden: true })).toHaveTextContent('none')
+    expect(screen.getByRole('status', { hidden: true })).toHaveTextContent('untagged')
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }))
+    const tagMenu = await trigger('Tag: No tag')
+    await waitFor(() => expect(tagMenu).toHaveFocus())
   })
 
   it("clears a pick someone else deletes, but never a tag its list hasn't heard of", async () => {
@@ -124,23 +139,23 @@ describe('CalendarEditorTagSection', () => {
         }),
       )
     const { unmount } = render(<Harness initial="tag-unheard-of" />)
-    await screen.findByRole('button', { name: 'Bills' })
+    await trigger()
     await reread()
     expect(screen.getByRole('status')).toHaveTextContent('tag-unheard-of')
     unmount()
 
     render(<Harness />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Bills' }))
+    await choose('Bills')
     api.apiListTags.mockResolvedValue([])
     await reread()
-    expect(screen.queryByRole('button', { name: 'Bills' })).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('none')
+    expect(await trigger('Tag: No tag')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('untagged')
   })
 
   it('keeps a refused rename open with the reason on its field', async () => {
     api.apiUpdateTag.mockRejectedValue(new Error('This dashboard already has a tag with that name'))
     render(<Harness />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit tags' }))
+    await choose('Edit tags', 'menuitem')
     fireEvent.click(await screen.findByRole('button', { name: 'Rename Bills' }))
     const name = screen.getByRole('textbox', { name: 'Tag name' })
     fireEvent.change(name, { target: { value: 'Chores' } })

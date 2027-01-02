@@ -1,4 +1,5 @@
-import { Check } from 'lucide-react'
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import { Check, ChevronDown } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import type { CalendarTag } from '../../api/calendar'
 import { createCalendarTag, useCalendarTags } from '../../resources/calendarTags'
@@ -10,10 +11,17 @@ import { CalendarTagsDialog } from './CalendarTagsDialog'
 import { EDITOR_LABEL_CLASS, editorInputClass } from './calendarEditorStyles'
 import { TagColorPicker } from './TagColorPicker'
 
+// The menu's own value for an event without one; a tag's id is a UUID, so the two never meet.
+const NO_TAG = 'none'
+
 const LINK_CLASS = 'py-1 text-xs text-zinc-400 transition-colors hover:text-zinc-200'
 
+const MENU_ITEM_CLASS =
+  'flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-2.5 text-sm text-zinc-300 outline-none data-highlighted:bg-zinc-800 data-highlighted:text-zinc-100 sm:py-2'
+
 /**
- * The editor's tag row: pick one of the dashboard's tags, create one, or open the list to edit it.
+ * The editor's tag row, one menu: pick one of the dashboard's tags, create one, or open the list
+ * to edit it.
  *
  * Hidden until the tags load, and if they fail to: the draft's tag passes through untouched.
  */
@@ -29,8 +37,9 @@ export function CalendarEditorTagSection({
   const tags = useCalendarTags(dashboardId).data
   const [creating, setCreating] = useState(false)
   const [managing, setManaging] = useState(false)
-  // The new-tag form takes focus with it when it closes; the button that opened it takes it back.
-  const returnFocus = useRef(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  // Run as the menu hands focus back: opened from its item, a step would lose focus along with it.
+  const afterMenu = useRef<(() => void) | null>(null)
 
   // A picked tag that leaves the list was deleted, by anyone, and would refuse the save. One never
   // listed is left alone: the event may wear a tag this list has yet to hear of.
@@ -44,71 +53,79 @@ export function CalendarEditorTagSection({
 
   if (!dashboardId || !tags) return null
 
+  const current = tags.find((tag) => tag.id === selected)
+
   function closeNewTag() {
-    returnFocus.current = true
     setCreating(false)
+    triggerRef.current?.focus()
   }
 
   return (
-    <fieldset className="flex min-w-0 items-start gap-2">
-      <legend className="sr-only">Tag</legend>
-      <span aria-hidden="true" className={cn(EDITOR_LABEL_CLASS, 'pt-1.5')}>
+    <div className="flex min-w-0 items-start gap-2">
+      <span aria-hidden="true" className={cn(EDITOR_LABEL_CLASS, 'flex h-9 items-center')}>
         Tag
       </span>
-      <div className="grid min-w-0 flex-1 gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {tags.map((tag) => {
-            const isSelected = tag.id === selected
-            const tone = tagTone(tag)
-            return (
-              <button
-                key={tag.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => onChange(isSelected ? null : tag.id)}
-                className={cn(
-                  'inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors',
-                  isSelected
-                    ? cn('border-zinc-500', tone.pill)
-                    : 'border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200',
-                )}
-              >
-                {/* The check takes the dot's place, so selecting never changes the chip's width. */}
-                <span className="inline-flex size-3 shrink-0 items-center justify-center">
-                  {isSelected ? (
-                    <Check size={12} strokeWidth={3} aria-hidden="true" />
-                  ) : (
-                    <span className={cn('size-2 rounded-full', tone.solid)} />
-                  )}
-                </span>
-                <span className="truncate">{tag.name}</span>
-              </button>
-            )
-          })}
-          {!creating && (
+      <div className="grid min-w-0 flex-1 grid-cols-1 gap-2">
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
             <button
-              ref={(element) => {
-                if (!element || !returnFocus.current) return
-                returnFocus.current = false
-                element.focus()
+              ref={triggerRef}
+              type="button"
+              aria-label={`Tag: ${current?.name ?? 'No tag'}`}
+              className={cn(
+                editorInputClass(),
+                'flex max-w-full items-center gap-2 justify-self-start focus-visible:border-zinc-500',
+              )}
+            >
+              <TagDot tag={current} />
+              <span className="truncate">{current?.name ?? 'No tag'}</span>
+              <ChevronDown size={14} className="shrink-0 text-zinc-500" />
+            </button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="start"
+              sideOffset={4}
+              collisionPadding={8}
+              onCloseAutoFocus={() => {
+                afterMenu.current?.()
+                afterMenu.current = null
               }}
-              type="button"
-              onClick={() => setCreating(true)}
-              className={cn(LINK_CLASS, 'px-1')}
+              className="z-50 flex max-h-[min(20rem,var(--radix-dropdown-menu-content-available-height))] w-64 flex-col rounded-lg border border-zinc-800 bg-zinc-900 p-1 shadow-2xl"
             >
-              + New tag
-            </button>
-          )}
-          {tags.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setManaging(true)}
-              className={cn(LINK_CLASS, 'px-1')}
-            >
-              Edit tags
-            </button>
-          )}
-        </div>
+              {/* Only the tags scroll, so the ways to change the list stay in reach below them. */}
+              <DropdownMenu.RadioGroup
+                value={current?.id ?? NO_TAG}
+                onValueChange={(value) => onChange(value === NO_TAG ? null : value)}
+                className="min-h-0 overflow-y-auto"
+              >
+                <TagOption value={NO_TAG} name="No tag" />
+                {tags.map((tag) => (
+                  <TagOption key={tag.id} value={tag.id} name={tag.name} tag={tag} />
+                ))}
+              </DropdownMenu.RadioGroup>
+              <DropdownMenu.Separator className="mx-1 my-1 h-px shrink-0 bg-zinc-800" />
+              <DropdownMenu.Item
+                className={cn(MENU_ITEM_CLASS, 'shrink-0')}
+                onSelect={() => {
+                  afterMenu.current = () => setCreating(true)
+                }}
+              >
+                New tag
+              </DropdownMenu.Item>
+              {tags.length > 0 && (
+                <DropdownMenu.Item
+                  className={cn(MENU_ITEM_CLASS, 'shrink-0')}
+                  onSelect={() => {
+                    afterMenu.current = () => setManaging(true)
+                  }}
+                >
+                  Edit tags
+                </DropdownMenu.Item>
+              )}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
         {creating && (
           <NewTag
             dashboardId={dashboardId}
@@ -128,7 +145,31 @@ export function CalendarEditorTagSection({
           onClose={() => setManaging(false)}
         />
       )}
-    </fieldset>
+    </div>
+  )
+}
+
+function TagOption({ value, name, tag }: { value: string; name: string; tag?: CalendarTag }) {
+  return (
+    <DropdownMenu.RadioItem value={value} className={MENU_ITEM_CLASS}>
+      <TagDot tag={tag} />
+      <span className="min-w-0 flex-1 truncate">{name}</span>
+      <DropdownMenu.ItemIndicator>
+        <Check size={14} aria-hidden="true" />
+      </DropdownMenu.ItemIndicator>
+    </DropdownMenu.RadioItem>
+  )
+}
+
+/** A tag's color, or an empty ring for none, so that "no tag" is not mistaken for a gray one. */
+function TagDot({ tag }: { tag?: CalendarTag }) {
+  return (
+    <span
+      className={cn(
+        'size-2 shrink-0 rounded-full',
+        tag ? tagTone(tag).solid : 'border border-zinc-500',
+      )}
+    />
   )
 }
 

@@ -3,6 +3,8 @@ import { create } from 'zustand'
 export interface ConfirmOptions {
   /** Label for the confirming button — say what it does ("Archive", "Remove"), never a generic "Delete". */
   confirmLabel?: string
+  /** Label for backing out, where a plain "Cancel" could be read as the action itself. */
+  cancelLabel?: string
   /** danger = red (destructive); default = neutral. */
   tone?: 'danger' | 'default'
 }
@@ -11,6 +13,7 @@ interface ConfirmState {
   open: boolean
   message: string
   confirmLabel: string
+  cancelLabel: string
   tone: 'danger' | 'default'
   _resolve: ((ok: boolean) => void) | null
   confirm: (message: string, options?: ConfirmOptions) => Promise<boolean>
@@ -23,6 +26,7 @@ export const useConfirmStore = create<ConfirmState>()((set, get) => ({
   open: false,
   message: '',
   confirmLabel: 'Delete',
+  cancelLabel: 'Cancel',
   tone: 'danger',
   _resolve: null,
 
@@ -35,6 +39,7 @@ export const useConfirmStore = create<ConfirmState>()((set, get) => ({
         open: true,
         message,
         confirmLabel: options?.confirmLabel ?? 'Delete',
+        cancelLabel: options?.cancelLabel ?? 'Cancel',
         tone: options?.tone ?? 'danger',
         _resolve: resolve,
       })

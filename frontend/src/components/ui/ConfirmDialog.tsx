@@ -7,6 +7,7 @@ export function ConfirmDialog() {
   const open = useConfirmStore((s) => s.open)
   const message = useConfirmStore((s) => s.message)
   const confirmLabel = useConfirmStore((s) => s.confirmLabel)
+  const cancelLabel = useConfirmStore((s) => s.cancelLabel)
   const tone = useConfirmStore((s) => s.tone)
   const _accept = useConfirmStore((s) => s._accept)
   const _cancel = useConfirmStore((s) => s._cancel)
@@ -27,7 +28,7 @@ export function ConfirmDialog() {
             onClick={_cancel}
             className="flex-1 py-2 rounded-md text-sm bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
           >
-            Cancel
+            {cancelLabel}
           </button>
           <button
             type="button"

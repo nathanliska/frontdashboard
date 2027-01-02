@@ -31,6 +31,115 @@ export const WEEKDAY_PICKER_OPTIONS = [
   { label: 'Sa', name: 'Sat', long: 'Saturday', value: 5 },
 ] as const
 
+export type RepeatRule = Pick<
+  CalendarEditorDraft,
+  'recurrenceMode' | 'recurrenceInterval' | 'recurrenceWeekdays'
+>
+
+const REPEAT_PRESETS = [
+  'none',
+  'daily',
+  'weekdays',
+  'weekly',
+  'biweekly',
+  'monthly',
+  'yearly',
+] as const
+export type RepeatPreset = (typeof REPEAT_PRESETS)[number]
+/** What the repeat menu holds: a ready-made rule, or `custom` for one set by hand. */
+export type RepeatChoice = RepeatPreset | 'custom'
+
+const WORKWEEK = [0, 1, 2, 3, 4]
+
+/** The rule a ready-made repeat stands for. One named after its weekday takes `startDate`'s. */
+export function repeatPresetRule(preset: RepeatPreset, startDate: string): RepeatRule {
+  const weekday = getLocalInputWeekday(`${startDate}T00:00`)
+  const ownDay = weekday == null ? [] : [weekday]
+  const rule = (mode: RecurrenceMode, interval = '1', weekdays: number[] = []): RepeatRule => ({
+    recurrenceMode: mode,
+    recurrenceInterval: interval,
+    recurrenceWeekdays: weekdays,
+  })
+  switch (preset) {
+    case 'weekdays':
+      return rule('weekly', '1', WORKWEEK)
+    case 'weekly':
+      return rule('weekly', '1', ownDay)
+    case 'biweekly':
+      return rule('weekly', '2', ownDay)
+    default:
+      return rule(preset)
+  }
+}
+
+/** The menu entry a draft opens on: the preset with exactly its rule, else `custom`. */
+export function repeatChoiceFromDraft(draft: CalendarEditorDraft): RepeatChoice {
+  const match = REPEAT_PRESETS.find((preset) => {
+    const rule = repeatPresetRule(preset, draft.startsAt.slice(0, 10))
+    return (
+      rule.recurrenceMode === draft.recurrenceMode &&
+      rule.recurrenceInterval === draft.recurrenceInterval &&
+      rule.recurrenceWeekdays.join() === draft.recurrenceWeekdays.join()
+    )
+  })
+  return match ?? 'custom'
+}
+
+/** The repeat menu, worded for the date picked; in general terms while that date is cleared. */
+export function repeatMenuOptions(startDate: string): { value: RepeatChoice; label: string }[] {
+  const date = new Date(`${startDate}T00:00`)
+  const known = !Number.isNaN(date.getTime())
+  const weekday = known
+    ? WEEKDAY_PICKER_OPTIONS.find((option) => option.value === toMondayWeekday(date.getDay()))?.long
+    : 'week'
+  const monthDay = new Intl.DateTimeFormat('en', { month: 'long', day: 'numeric' })
+  const labels: Record<RepeatChoice, string> = {
+    none: "Doesn't repeat",
+    daily: 'Every day',
+    weekdays: 'Every weekday, Monday to Friday',
+    weekly: `Every ${weekday}`,
+    biweekly: `Every other ${weekday}`,
+    monthly: known ? `Every month on the ${ordinal(date.getDate())}` : 'Every month',
+    yearly: known ? `Every year on ${monthDay.format(date)}` : 'Every year',
+    custom: 'Custom',
+  }
+  return [...REPEAT_PRESETS, 'custom' as const].map((value) => ({ value, label: labels[value] }))
+}
+
+const ORDINAL_RULES = new Intl.PluralRules('en', { type: 'ordinal' })
+const ORDINAL_SUFFIX: Partial<Record<Intl.LDMLPluralRule, string>> = {
+  one: 'st',
+  two: 'nd',
+  few: 'rd',
+}
+
+function ordinal(day: number): string {
+  return `${day}${ORDINAL_SUFFIX[ORDINAL_RULES.select(day)] ?? 'th'}`
+}
+
+/** Whether closing would lose something: the two drafts would save as different events. */
+export function draftsDiffer(a: CalendarEditorDraft, b: CalendarEditorDraft): boolean {
+  return JSON.stringify(savedShape(a)) !== JSON.stringify(savedShape(b))
+}
+
+/** A draft without what never reaches the server: stray spaces, pick order, unused repeat fields. */
+function savedShape(draft: CalendarEditorDraft) {
+  const repeats = draft.recurrenceMode !== 'none'
+  return {
+    ...draft,
+    title: draft.title.trim(),
+    description: draft.description.trim(),
+    eventLocation: draft.eventLocation.trim(),
+    participants: [...draft.participants].sort(),
+    recurrenceInterval: repeats ? Number(draft.recurrenceInterval) || 1 : null,
+    recurrenceWeekdays:
+      draft.recurrenceMode === 'weekly'
+        ? [...draft.recurrenceWeekdays].sort((a, b) => a - b)
+        : null,
+    recurrenceEndsOn: repeats ? draft.recurrenceEndsOn : null,
+  }
+}
+
 export function createDefaultCalendarEditorDraft(baseDate?: Date): CalendarEditorDraft {
   const { startsAt, endsAt } = createDefaultEventWindow(baseDate)
   return {
@@ -112,7 +221,7 @@ export function syncCreateDraftToSelectedDate({
   }
 }
 
-export function toMondayWeekday(jsDay: number): number {
+function toMondayWeekday(jsDay: number): number {
   return (jsDay + 6) % 7
 }
 
@@ -174,13 +283,17 @@ export function formatRecurrenceSummary(
 ): string {
   if (mode === 'none') return ''
   const unit = repeatUnitLabel(mode, interval === 2 ? 1 : interval)
-  const days = new Intl.ListFormat('en', { type: 'conjunction' }).format(
-    mode === 'weekly'
-      ? WEEKDAY_PICKER_OPTIONS.filter((option) => weekdays.includes(option.value)).map(
-          (option) => option.long,
+  const isWorkweek = mode === 'weekly' && [...weekdays].sort().join() === WORKWEEK.join()
+  const days =
+    isWorkweek && interval === 1
+      ? 'weekday'
+      : new Intl.ListFormat('en', { type: 'conjunction' }).format(
+          mode === 'weekly'
+            ? WEEKDAY_PICKER_OPTIONS.filter((option) => weekdays.includes(option.value)).map(
+                (option) => option.long,
+              )
+            : [],
         )
-      : [],
-  )
   const every = interval === 1 ? 'Every' : interval === 2 ? 'Every other' : `Every ${interval}`
   // "Every other Monday" reads naturally; "Every 3 Mondays" does not, so a larger gap names weeks.
   const cadence =

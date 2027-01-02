@@ -1,7 +1,7 @@
 # FDR-006: Calendar & Events
 
 **Status:** Active
-**Last reviewed:** 2026-12-31
+**Last reviewed:** 2027-01-01
 
 ## Overview
 
@@ -42,27 +42,39 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
   they close if the event is deleted or this occurrence moves. An occurrence edited on its own says
   that its date was changed.
 - **Event editor.** A bottom sheet on a phone and a narrow centred panel on a wider screen, top to
-  bottom: title; a date with an All day switch beside it; start and end times; a Repeat row that
-  reads "Every [N] [weeks]" once repeating, a Su–Sa weekday row for weekly, and an end of Never or a
-  date; participants; the tag; then Location and Notes, which stay links until used or already filled. A
-  one-line summary ("Every other Monday and Thursday") shows only where the controls don't already
-  read as it — picked weekdays or an end date — and never beside a validation error. Cancel and Save sit in a
+  bottom: title; a date with an All day switch beside it; start and end times; a Repeat menu, with an
+  end of Never or a date once repeating; participants; a tag menu; then Location and Notes, which
+  stay links until used or already filled. Cancel and Save sit in a
   footer that stays pinned while the sheet scrolls. It is a real dialog: Escape closes it, Tab stays
   within it, the page behind neither scrolls nor reaches assistive technology, and focus opens in
   the title field rather than on the close button. An existing event on a touch screen is the
   exception: there a focused title would raise the keyboard over half the sheet, whichever field the
   edit is for.
+- **Ready-made repeats.** The Repeat menu is worded for the event's date: every day, every weekday,
+  every or every other Thursday, every month on the 31st, every year on December 31. Changing the
+  date changes the wording and the rule together. **Custom** opens on the rule it was chosen over
+  and adds "Every [N] [weeks]" and, for weekly, a Su–Sa row; its weekdays stay as picked when the
+  date moves. A one-line summary ("Every other Monday and Thursday") shows there for picked weekdays
+  or an end date, and never beside a validation error. An event whose rule matches no ready-made
+  repeat opens on Custom.
+- **Closing asks before losing an edit.** Escape, a press outside, Close and Cancel all ask
+  "Discard your changes?" when the event would save differently from how it opened; an untouched
+  editor, or one changed and changed back, closes at once. While a save is under way they do
+  nothing: it closes the editor itself, or leaves it open to try again.
 - **An edit keeps the schedule it didn't touch.** Saving sends the times, all-day flag, repeat rule
   and timezone only when one of those fields changed, so renaming an event from another timezone
   sends none of them. A change to any of them saves the schedule in the editor's timezone.
 - **Duration is read out, not set.** The end time is what you edit; the gap beside it ("1 hr 30
-  min") is derived, and moving the start carries it along. A separate duration control was dropped:
-  as a second way to set the end, with its own units and partly typed states, it cost more than it
-  saved. The end date shows only when an event ends on another day, or on request, so the
-  single-day common case is one date and two times. With it, the times split into Start and End
-  rows, each holding its own date and time. A start-time edit that carries the end across midnight
-  switches layouts mid-edit; the field keeps focus but returns to its hour segment. Accepted: nothing
-  is lost, and keeping one element across both layouts would mean a CSS-ordered grid for a rare edit.
+  min") is derived, and moving the start carries it along. Typed by keyboard, a start is blank or in
+  the year 0002 between keys: the end waits for a whole one, and a year before 1000 is refused. An
+  all-day end is likewise left as typed until it is whole and not before the start. A separate
+  duration control was dropped: as a second way to set the end, with its own units and partly typed
+  states, it cost more than it saved. The end date shows only when an event ends on another day, or
+  on request, so the single-day common case is one date and two times. With it, the times split into
+  Start and End rows, each holding its own date and time. A start-time edit that carries the end
+  across midnight switches layouts mid-edit; the field keeps focus but returns to its hour segment.
+  Accepted: nothing is lost, and keeping one element across both layouts would mean a CSS-ordered
+  grid for a rare edit.
 - **A repeat cannot end before it starts.** An end date earlier than the start date is refused on
   the field and blocks saving, rather than being sent for the server to reject.
 - **All-day means whole local days.** The editor takes a start and end date (shown inclusive —
@@ -100,8 +112,9 @@ are surfaced on dashboards via the calendar and agenda widgets ([FDR-003](FDR-00
   too. A small month widget whose cells fold to one line has no room and shows none. A color is
   hashed from the user id, so there is nothing to configure.
 - **Tags.** Each dashboard keeps its own list of tags, a name (unique there, ignoring case) and one
-  of nine preset colors, and an event may wear one. Anyone who can edit the dashboard creates one
-  from the event editor and renames, recolors or deletes them under **Edit tags**, where each change
+  of nine preset colors, and an event may wear one. It is picked from a menu in the event editor,
+  which scrolls the tags and keeps **New tag** and **Edit tags** in reach below them. Anyone who can
+  edit the dashboard creates, renames, recolors or deletes them there; under Edit tags each change
   saves as it is made. Deleting asks first; its events stay, untagged. The tag colors the event's
   month and week pills, the dot that stands in for a pill, and a bar on day-view and agenda rows; an
   untagged event is gray. Its name shows on the day list's cards and on hover, and screen readers
@@ -282,6 +295,29 @@ rather than its occurrences, so the details read it when they open; until it arr
 can't be read, they say only "Repeats". The pattern names weekdays in the event's own timezone, as
 the editor does, so for a timed event far from the viewer's zone they can differ from the date
 shown above them. The agenda and the calendar widget do not open the details.
+
+### 10. Repeats are picked ready-made; building a rule is the exception
+
+**Decision:** One menu of whole rules, and the controls that build one only behind Custom. Which
+entry is showing is the editor's own state rather than the event's: it is matched from the stored
+rule on opening, so nothing new is saved.
+**Why:** Nearly every household repeat is one of a handful, and assembling "every other Thursday"
+from a number, a unit and a weekday takes three controls to say what one line can.
+**Tradeoff:** A monthly repeat on the 29th, 30th or 31st skips the months without that day, a
+yearly one on February 29 the years without it, and "every weekday" on an event dated to a weekend
+first appears on the Monday; the menu says none of this. Picking a ready-made repeat replaces a
+custom rule, and going back to Custom does not bring it back; discarding the edit does.
+
+### 11. Unsaved changes are found by comparing, and guarded only inside the editor
+
+**Decision:** The editor compares what would be saved with what it opened on, rather than noting
+that something was touched, and asks through the app's own confirm dialog.
+**Why:** A question that appears when nothing would be lost teaches people to dismiss it.
+**Tradeoff:** Leaving the page, reloading and closing the tab still drop the draft, and so does a
+tag name typed but never added. If the event's tag is deleted while the editor is open, the editor
+lets go of it and then asks, though nothing of the person's own is at stake. On a stalled connection
+the editor stays shut to every way out until the browser gives up on the save: closing sooner would
+drop the draft before anyone knows whether it was stored.
 
 ## Access
 

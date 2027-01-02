@@ -150,11 +150,34 @@ export function CalendarPage() {
       setDashboardParam(effectiveActiveDashboardId)
   }, [activeDashboardId, effectiveActiveDashboardId, setDashboardParam, selectionReady])
 
+  // Both are read only when a close is asked for, so neither needs to redraw the page.
+  const editorUnsaved = useRef(false)
+  const editorSaving = useRef(false)
+  const noteEditorUnsaved = useCallback((unsaved: boolean) => {
+    editorUnsaved.current = unsaved
+  }, [])
+
   const closeEditor = useCallback(() => {
+    editorUnsaved.current = false
     editorRequestId.current += 1
     setEditorLoading(false)
     setEditorSession(null)
   }, [])
+
+  /** Every way out of the editor short of saving it: Escape, a click outside, Close and Cancel. */
+  const requestCloseEditor = useCallback(async () => {
+    // A save under way closes the editor itself, or leaves it open to try again.
+    if (editorSaving.current) return
+    if (
+      editorUnsaved.current &&
+      !(await confirm('Discard your changes?', {
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep editing',
+      }))
+    )
+      return
+    closeEditor()
+  }, [closeEditor])
 
   function openCreateEditor() {
     editorRequestId.current += 1
@@ -210,6 +233,7 @@ export function CalendarPage() {
       const trimmedTitle = draft.title.trim()
       if (!trimmedTitle || !effectiveActiveDashboardId || !editorSession) return
 
+      editorSaving.current = true
       try {
         if (editorSession.mode === 'edit' && editorSession.eventId) {
           await updateCalendarEvent(
@@ -232,6 +256,8 @@ export function CalendarPage() {
         }
       } catch {
         return
+      } finally {
+        editorSaving.current = false
       }
 
       closeEditor()
@@ -497,7 +523,7 @@ export function CalendarPage() {
       {(editorLoading || editorSession) && (
         <CalendarEditorDialog
           title={editorSession?.mode === 'edit' ? 'Edit event' : 'Add event'}
-          onClose={closeEditor}
+          onClose={requestCloseEditor}
         >
           {editorLoading && <CalendarEditorLoading />}
 
@@ -510,7 +536,8 @@ export function CalendarPage() {
               initialParticipants={editorSession.initialParticipants}
               selectedDate={editorSession.mode === 'create' ? selectedDate : null}
               activeDashboardName={activeDashboard?.name}
-              onClose={closeEditor}
+              onClose={requestCloseEditor}
+              onUnsavedChange={noteEditorUnsaved}
               onSubmit={handleEditorSubmit}
             />
           )}

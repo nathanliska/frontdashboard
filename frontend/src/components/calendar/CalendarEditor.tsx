@@ -4,15 +4,19 @@ import type { CalendarEventParticipantResponse } from '../../api/generated/contr
 import {
   type CalendarEditorDraft,
   daysBetweenDateValues,
+  draftsDiffer,
   type EditorMode,
   exclusiveAllDayEnd,
   formatRecurrenceSummary,
   getRecurringOverlapWarning,
   inclusiveAllDayEndDate,
   type RecurrenceMode,
+  type RepeatChoice,
+  type RepeatRule,
+  repeatChoiceFromDraft,
+  repeatPresetRule,
   shiftDateValue,
   syncCreateDraftToSelectedDate,
-  toMondayWeekday,
 } from '../../utils/calendar/calendarEditorDraftUtils'
 import {
   formatDuration,
@@ -34,6 +38,7 @@ export const CalendarEditor = memo(function CalendarEditor({
   dashboardId = null,
   initialParticipants = [],
   onClose,
+  onUnsavedChange,
   onSubmit,
 }: {
   mode: EditorMode
@@ -42,7 +47,10 @@ export const CalendarEditor = memo(function CalendarEditor({
   activeDashboardName?: string
   dashboardId?: string | null
   initialParticipants?: CalendarEventParticipantResponse[]
+  /** Asks to close; whoever owns the dialog decides, knowing what `onUnsavedChange` last said. */
   onClose: () => void
+  /** Told whether closing now would lose an edit, when that changes. */
+  onUnsavedChange?: (unsaved: boolean) => void
   onSubmit: (draft: CalendarEditorDraft) => Promise<void>
 }) {
   const [title, setTitle] = useState(initialDraft.title)
@@ -53,6 +61,11 @@ export const CalendarEditor = memo(function CalendarEditor({
   const [startsAt, setStartsAt] = useState(initialDraft.startsAt)
   const [endsAt, setEndsAt] = useState(initialDraft.endsAt)
   const [allDay, setAllDay] = useState(initialDraft.allDay)
+  const [lastWholeStart, setLastWholeStart] = useState(initialDraft.startsAt)
+  // An all-day end that can't be used yet: half typed, or before the start. Shown as it stands, as
+  // putting the real end back between keys would undo the typing; the field's `min` refuses it.
+  const [unusableEndDate, setUnusableEndDate] = useState<string | null>(null)
+  const [repeatChoice, setRepeatChoice] = useState(() => repeatChoiceFromDraft(initialDraft))
   const [recurrenceMode, setRecurrenceMode] = useState<RecurrenceMode>(initialDraft.recurrenceMode)
   const [recurrenceInterval, setRecurrenceInterval] = useState(initialDraft.recurrenceInterval)
   const [recurrenceWeekdays, setRecurrenceWeekdays] = useState(initialDraft.recurrenceWeekdays)
@@ -91,15 +104,21 @@ export const CalendarEditor = memo(function CalendarEditor({
     !allDay && hasValidStart && hasValidEnd && parsedEnd <= parsedStart
       ? 'End time must be after the start time.'
       : null
-  const durationMinutes = getDurationMinutes(startsAt, endsAt)
-  const allDayEndDate = inclusiveAllDayEndDate(startsAt, endsAt)
+  // A start typed by keyboard is blank between keys, then in year 0002. Until it is whole, the
+  // event's length and the layout that follows from it are read from the last start that was.
+  const measuredStart = isWhole(startsAt, allDay) ? startsAt : lastWholeStart
+  const measuredStartDate = measuredStart.slice(0, 10)
+  const durationMinutes = getDurationMinutes(measuredStart, endsAt)
+  const allDayEndDate = inclusiveAllDayEndDate(measuredStart, endsAt)
   const allDaySpanDays =
-    isDateValue(startDate) && isDateValue(allDayEndDate) && allDayEndDate >= startDate
-      ? daysBetweenDateValues(startDate, allDayEndDate) + 1
+    isDateValue(measuredStartDate) &&
+    isDateValue(allDayEndDate) &&
+    allDayEndDate >= measuredStartDate
+      ? daysBetweenDateValues(measuredStartDate, allDayEndDate) + 1
       : null
   // A timed event ending on another day has to show that day, or the end time reads as today's.
   // Once touched it stays, so editing it back to the start day doesn't pull it from under focus.
-  const showEndDate = keepEndDate || endDate !== startDate
+  const showEndDate = keepEndDate || endDate !== (measuredStartDate || startDate)
   const splitRows = !allDay && showEndDate
   const overlapWarning = !isRepeating
     ? null
@@ -112,13 +131,37 @@ export const CalendarEditor = memo(function CalendarEditor({
   // Shown only where the controls don't already read as the sentence: picked weekdays or an end
   // date. Never beside an error, where it would describe a schedule that can't be saved.
   const showRecurrenceSummary =
-    (recurrenceMode === 'weekly' || Boolean(recurrenceEndsOn)) && !recurrenceEndError
+    repeatChoice === 'custom' &&
+    (recurrenceMode === 'weekly' || Boolean(recurrenceEndsOn)) &&
+    !recurrenceEndError
   const recurrenceSummary = formatRecurrenceSummary(
     recurrenceMode,
     recurrenceIntervalNumber,
     recurrenceWeekdays,
     recurrenceEndsOn,
   )
+
+  const draft: CalendarEditorDraft = {
+    title,
+    description,
+    eventLocation,
+    startsAt,
+    endsAt,
+    allDay,
+    recurrenceMode,
+    recurrenceInterval,
+    recurrenceWeekdays,
+    recurrenceEndsOn,
+    participants,
+    tagId,
+  }
+  // A new event is moved to the picked day as it opens, which is not an edit anyone made.
+  const untouchedDraft =
+    mode === 'create' && selectedDate
+      ? { ...initialDraft, ...syncCreateDraftToSelectedDate({ ...initialDraft, selectedDate }) }
+      : initialDraft
+  const unsaved = draftsDiffer(draft, untouchedDraft)
+  useEffect(() => onUnsavedChange?.(unsaved), [onUnsavedChange, unsaved])
 
   const syncSelectedCreateDate = useEffectEvent((nextSelectedDate: Date) => {
     const syncedDraft = syncCreateDraftToSelectedDate({
@@ -150,29 +193,53 @@ export const CalendarEditor = memo(function CalendarEditor({
     })
   }
 
-  // Read from the date alone: a cleared time leaves the datetime invalid, and its weekday NaN.
   function seedWeekday(mode: RecurrenceMode, date: string) {
-    if (mode === 'weekly' && recurrenceWeekdays.length === 0 && isDateValue(date)) {
-      setRecurrenceWeekdays([toMondayWeekday(new Date(`${date}T00:00`).getDay())])
+    if (mode === 'weekly' && recurrenceWeekdays.length === 0) {
+      setRecurrenceWeekdays(repeatPresetRule('weekly', date).recurrenceWeekdays)
     }
   }
 
+  function handleRepeatChoiceChange(choice: RepeatChoice) {
+    setRepeatChoice(choice)
+    // Custom starts from the rule it was opened on, or from weekly when there was none.
+    if (choice === 'custom' && isRepeating) return
+    applyRepeatRule(repeatPresetRule(choice === 'custom' ? 'weekly' : choice, startDate))
+  }
+
+  function applyRepeatRule(rule: RepeatRule) {
+    setRecurrenceMode(rule.recurrenceMode)
+    setRecurrenceInterval(rule.recurrenceInterval)
+    setRecurrenceWeekdays(rule.recurrenceWeekdays)
+  }
+
   function handleStartsAtChange(value: string) {
-    // A cleared native date input reports '' — carry nothing from or into a valueless field.
-    if (allDay && isDateValue(value.slice(0, 10)) && isDateValue(allDayEndDate)) {
-      // Mirror the timed rule — moving the start carries the covered span with it.
-      const spanDays = daysBetweenDateValues(startDate, allDayEndDate)
-      setEndsAt(exclusiveAllDayEnd(shiftDateValue(value.slice(0, 10), spanDays)))
-    }
     setStartsAt(value)
-    seedWeekday(recurrenceMode, value.slice(0, 10))
-    if (!allDay && durationMinutes != null && durationMinutes > 0) {
+    // The menu names the new date's weekday at once, so the rule has to move with it.
+    if (repeatChoice === 'custom') seedWeekday(recurrenceMode, value.slice(0, 10))
+    else applyRepeatRule(repeatPresetRule(repeatChoice, value.slice(0, 10)))
+    setLastWholeStart(measuredStart)
+    setUnusableEndDate(null)
+    if (!isWhole(value, allDay)) return
+    if (allDay) {
+      if (allDaySpanDays == null) return
+      setEndsAt(exclusiveAllDayEnd(shiftDateValue(value.slice(0, 10), allDaySpanDays - 1)))
+    } else if (durationMinutes != null) {
       const newEnd = new Date(value)
-      if (!Number.isNaN(newEnd.getTime())) {
-        newEnd.setMinutes(newEnd.getMinutes() + durationMinutes)
-        setEndsAt(toLocalInputValue(newEnd))
-      }
+      newEnd.setMinutes(newEnd.getMinutes() + durationMinutes)
+      setEndsAt(toLocalInputValue(newEnd))
     }
+  }
+
+  function handleEndsAtChange(value: string) {
+    setEndsAt(value)
+    // An end picked while the start is unfinished is meant as it stands, not as a new length.
+    if (!isWhole(startsAt, allDay)) setLastWholeStart('')
+  }
+
+  function handleAllDayEndChange(date: string) {
+    const usable = isWhole(date, true) && date >= startDate
+    setUnusableEndDate(usable ? null : date)
+    if (usable) handleEndsAtChange(exclusiveAllDayEnd(date))
   }
 
   function handleRecurrenceModeChange(value: RecurrenceMode) {
@@ -206,18 +273,8 @@ export const CalendarEditor = memo(function CalendarEditor({
     setSubmitting(true)
     try {
       await onSubmit({
-        title,
-        description,
-        eventLocation,
-        startsAt,
+        ...draft,
         endsAt: allDay ? exclusiveAllDayEnd(allDayEndDate) : endsAt,
-        allDay,
-        recurrenceMode,
-        recurrenceInterval,
-        recurrenceWeekdays,
-        recurrenceEndsOn,
-        participants,
-        tagId,
       })
     } finally {
       setSubmitting(false)
@@ -242,7 +299,7 @@ export const CalendarEditor = memo(function CalendarEditor({
     <input
       type="time"
       value={endTime}
-      onChange={(event) => setEndsAt(`${endDate}T${event.target.value}`)}
+      onChange={(event) => handleEndsAtChange(`${endDate}T${event.target.value}`)}
       aria-label="End time"
       aria-invalid={scheduleError ? true : undefined}
       aria-describedby={scheduleError ? 'event-schedule-error' : undefined}
@@ -257,6 +314,7 @@ export const CalendarEditor = memo(function CalendarEditor({
       onAllDayChange={(checked) => {
         pendingFocus.current = 'allDay'
         setAllDay(checked)
+        setUnusableEndDate(null)
       }}
     />
   )
@@ -301,6 +359,8 @@ export const CalendarEditor = memo(function CalendarEditor({
             <input
               type="date"
               value={startDate}
+              min={EARLIEST_DATE}
+              max={LATEST_DATE}
               onChange={(event) =>
                 handleStartsAtChange(`${event.target.value}T${allDay ? '00:00' : startTime}`)
               }
@@ -326,13 +386,10 @@ export const CalendarEditor = memo(function CalendarEditor({
               <span className="text-xs text-zinc-500">to</span>
               <input
                 type="date"
-                value={allDayEndDate}
+                value={unusableEndDate ?? allDayEndDate}
                 min={startDate}
-                onChange={(event) => {
-                  if (isDateValue(event.target.value)) {
-                    setEndsAt(exclusiveAllDayEnd(event.target.value))
-                  }
-                }}
+                max={LATEST_DATE}
+                onChange={(event) => handleAllDayEndChange(event.target.value)}
                 aria-label="End date"
                 className={cn(editorInputClass(), DATE_SIZING)}
                 required
@@ -352,9 +409,10 @@ export const CalendarEditor = memo(function CalendarEditor({
                   type="date"
                   value={endDate}
                   min={startDate}
+                  max={LATEST_DATE}
                   onChange={(event) => {
                     setKeepEndDate(true)
-                    setEndsAt(`${event.target.value}T${endTime}`)
+                    handleEndsAtChange(`${event.target.value}T${endTime}`)
                   }}
                   aria-label="End date"
                   className={cn(editorInputClass(), DATE_SIZING)}
@@ -380,13 +438,15 @@ export const CalendarEditor = memo(function CalendarEditor({
         </div>
 
         <CalendarEditorRepeatSection
+          repeatChoice={repeatChoice}
+          startDate={startDate}
           recurrenceMode={recurrenceMode}
           recurrenceInterval={recurrenceInterval}
           recurrenceEndsOn={recurrenceEndsOn}
-          recurrenceEndsOnMin={startDate}
           recurrenceEndError={recurrenceEndError}
           recurrenceWeekdays={recurrenceWeekdays}
           recurrenceSummary={showRecurrenceSummary ? recurrenceSummary : ''}
+          onRepeatChoiceChange={handleRepeatChoiceChange}
           onRecurrenceIntervalChange={handleRecurrenceIntervalChange}
           onRecurrenceModeChange={handleRecurrenceModeChange}
           onRecurrenceEndsOnChange={setRecurrenceEndsOn}
@@ -480,6 +540,12 @@ function isDateValue(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value)
 }
 
+/** Whether a date and time are finished, rather than blank or showing the first digits of the year. */
+function isWhole(value: string, allDay: boolean): boolean {
+  const [date = '', time = ''] = value.split('T')
+  return isDateValue(date) && date >= EARLIEST_DATE && (allDay || time !== '')
+}
+
 function AllDaySwitch({
   allDay,
   inputRef,
@@ -530,6 +596,11 @@ function AddFieldButton({ children, onClick }: { children: string; onClick: () =
 // Date and time fields keep their content width; `min-w-0` stops a phone's native picker forcing
 // the row wider than the sheet.
 const DATE_SIZING = 'min-w-0 appearance-none'
+
+// The first year with four digits: an earlier one is still being typed, or was left at "27".
+const EARLIEST_DATE = '1000-01-01'
+// Without it a browser takes a fifth digit, which nothing here can read.
+const LATEST_DATE = '9999-12-31'
 
 // The API's ceiling on `recurrence.interval`.
 const MAX_INTERVAL = 366
