@@ -1,7 +1,7 @@
 # FDR-002: Dashboards & Layout Editor
 
 **Status:** Active
-**Last reviewed:** 2026-12-22
+**Last reviewed:** 2027-01-02
 
 ## Overview
 
@@ -24,6 +24,8 @@ sharing is [FDR-004](FDR-004-sharing-and-access.md).
 - **Editor.** Drag/resize widgets on a react-grid-layout grid; changes save automatically. A
   conflicting save re-reads and replays once; a second conflict offers a reload. On an empty
   board, editors can open the widget picker directly from the empty state. Viewers see who can add widgets.
+- **Resizing by keyboard.** A widget's resize handle takes focus, and each arrow press resizes it by
+  one cell. Moving a widget still needs a pointer.
 - **A narrow board is read-only stacking.** Below the width where a default widget stops being
   readable, the grid renders as a computed single-column stack; it never writes a layout back.
   Each stacked widget is capped under one phone screen and scrolls inside itself (ADR-009).
@@ -65,6 +67,9 @@ re-reading the version the previous save returned.
 **Why:** Rapid drag/resize would otherwise conflict with itself or install an older layout; this
 makes every 409 a *real* other-editor conflict. See ADR-008.
 **Tradeoff:** Hand-rolled in-flight/serial machinery in the store that must be maintained carefully.
+Each arrow press of a keyboard resize is its own gesture, so separate taps each add an activity
+entry, and holding the key can lose steps when a save returns mid-hold. The board still matches what
+was saved.
 
 ### 3. Persisted layout is canonical; the stacked view is a derived projection
 
