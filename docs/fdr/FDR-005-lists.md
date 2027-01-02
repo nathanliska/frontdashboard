@@ -1,7 +1,7 @@
 # FDR-005: Lists
 
 **Status:** Active
-**Last reviewed:** 2026-12-27
+**Last reviewed:** 2027-01-02
 
 ## Overview
 
@@ -26,7 +26,12 @@ master/detail UI and surfaced on dashboards via the list widget ([FDR-003](FDR-0
   no time, no zone — because the agenda's TODAY/OVERDUE split compares it as a string against the
   local day. Set it from a picker on the item row (its own control, not a field inside the text
   editor, which saves on blur and would close before a date could be chosen); the list widget shows
-  it read-only. Only *priority, category and assignee* remain backend-only with no UI.
+  it read-only. Today and tomorrow are named rather than dated, and an unchecked item due today is
+  amber, as on the agenda; past due is red. Only *priority and category* remain backend-only with no
+  UI.
+- **Assigning an item.** On a shared dashboard, **Assign to…** in an item's menu picks one member or
+  nobody (an item that already has someone keeps it even once the dashboard is no longer shared), and pressing the person's dot opens the same picker. The dot shows on the list page, the
+  list widget and the agenda. Nobody is notified. Viewers see it and cannot change it.
 - **Manual order is the only stored order.** New items append last. By default the detail page
   *draws* checked items in a collapsible "Checked (N)" pile at the bottom, keeping that same
   manual order — the pile is the rest of the list, not a log of one trip. A per-device toggle on
@@ -62,7 +67,7 @@ master/detail UI and surfaced on dashboards via the list widget ([FDR-003](FDR-0
   not require knowing the Trash view exists. There is no archive state and no
   archive-before-delete gate ([ADR-007](../adr/ADR-007-soft-delete-boundary.md)).
 - **Live updates.** Item adds, checks/updates, deletes and reorders from another client patch in
-  place with no refetch.
+  place with no refetch; a write that names an assignee is read again instead.
 - **A list you can no longer open says so.** Opening a link to a list that has been trashed, or that
   the caller has lost access to, renders an explanation and a "Back to lists" button rather than
   silently redirecting to the index — a bounce with no message reads as the app ignoring the click.
@@ -93,7 +98,8 @@ that set; trashed lists carry no order.
 **Decision:** Reorder and item check/update SSE events carry the new state (id order, or changed
 field values) so clients patch in place. An item delete names its item and a create
 carries the whole new row, so a client holding the list removes or appends it locally. A client
-that does not hold the list, or holds it stale, reads instead.
+that does not hold the list, or holds it stale, reads instead, and so does every client when the
+write names an assignee (decision 6).
 **Why:** The frequent operations avoid a follow-up GET, while rarer operations keep the self-healing
 refetch. See ADR-006.
 **Tradeoff:** Hot-event payloads are part of the contract; a missing field silently forces the
@@ -133,6 +139,18 @@ a message naming the limit and what actually frees room. A trashed list keeps it
 purged, which anyone who can edit its dashboard may do outright to reclaim the allowance early;
 deleted items free theirs immediately ([ADR-020](../adr/ADR-020-resource-quotas.md)). Editing and
 deleting are never gated.
+
+### 6. An item is assigned to one member, checked at write time
+
+**Decision:** `assigned_to` must name a current dashboard member (422 otherwise), except that whoever
+an item already names stays valid after leaving. Reads return the person's name with the item. An
+event that changes the assignee, or creates an item with one, carries no new values, so other clients read the list again.
+**Why:** The rule is the one for event participants ([FDR-006 §6](FDR-006-calendar-and-events.md)):
+losing access should not silently rewrite whose job something was. Membership also matters because
+the answer includes a name, and any other id would reveal a stranger's. The name stays out of the
+event because events are kept in the activity log, where deleting an account could not reach it.
+**Tradeoff:** One reload of the list per assignment for everyone else looking at it. One person per
+item, with no filter for your own.
 
 ## Access
 

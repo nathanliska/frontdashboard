@@ -15,6 +15,7 @@ import {
   apiUpdateList,
   type ListDetail,
   type ListItem,
+  type ListItemChange,
   type ListSummary,
   type ListType,
 } from '../api/lists'
@@ -333,7 +334,7 @@ function patchAgendaFromListDetail(listId: string, item: ListItem): void {
 export async function updateListItem(
   listId: string,
   itemId: string,
-  body: { text?: string; checked?: boolean; due_date?: string | null },
+  body: ListItemChange,
 ): Promise<void> {
   try {
     const item: ListItem = await apiUpdateItem(listId, itemId, body)
@@ -554,15 +555,9 @@ export async function reorderLists(dashboardId: string, orderedIds: string[]): P
 
 // Fields an item-update event may patch. Identity, ownership and timestamps are
 // never taken from the payload: a stray `id` would silently break React keys and
-// send every later event for this item down the divergence path.
-const PATCHABLE_ITEM_FIELDS = [
-  'text',
-  'checked',
-  'due_date',
-  'priority',
-  'category',
-  'assigned_to',
-] as const
+// send every later event for this item down the divergence path. Nor is the assignee, which the
+// server never sends: naming them takes a read.
+const PATCHABLE_ITEM_FIELDS = ['text', 'checked', 'due_date', 'priority', 'category'] as const
 
 function pickPatchableItemFields(values: Record<string, unknown>): Partial<ListItem> {
   const patch: Record<string, unknown> = {}

@@ -93,9 +93,14 @@ class ListReorder(BaseModel):
     _no_dupes = field_validator("list_ids")(_reject_duplicate_ids)
 
 
-class ListItemResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class ListItemAssigneeResponse(BaseModel):
+    """Who an item is for, with their name resolved: they may have left the dashboard since."""
 
+    user_id: uuid.UUID
+    display_name: str
+
+
+class ListItemResponse(BaseModel):
     id: uuid.UUID
     list_id: uuid.UUID
     text: str
@@ -105,6 +110,7 @@ class ListItemResponse(BaseModel):
     priority: ItemPriority | None
     category: str | None
     assigned_to: uuid.UUID | None
+    assignee: ListItemAssigneeResponse | None
     created_by: uuid.UUID
     created_at: datetime
     updated_at: datetime

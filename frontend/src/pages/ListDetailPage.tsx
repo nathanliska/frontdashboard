@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import type { ListItem } from '../api/lists'
 import { AddItemForm } from '../components/lists/AddItemForm'
+import { AssignItemDialog } from '../components/lists/AssignItemDialog'
 import {
   mergeActiveOrder,
   partitionItems,
@@ -16,6 +17,7 @@ import { EditableListName, ListName } from '../components/lists/EditableListName
 import { ListItemRow } from '../components/lists/ListItemRow'
 import { SortableList, useSortableRow } from '../components/lists/SortableList'
 import { TypeBadge } from '../components/lists/TypeBadge'
+import { useLocalDay } from '../hooks/useLocalDay'
 import {
   addListItem,
   deleteListItem,
@@ -30,16 +32,16 @@ import { toast } from '../stores/toast'
 import { cn } from '../utils/shared/cn'
 import { scrollToNewestItem } from '../utils/shared/scrollToNewestItem'
 
-type ItemHandlers = Pick<
+type ItemProps = Pick<
   ComponentProps<typeof ListItemRow>,
-  'onToggleChecked' | 'onRename' | 'onSetDueDate' | 'onDelete'
+  'todayKey' | 'onToggleChecked' | 'onRename' | 'onSetDueDate' | 'onAssign' | 'shared' | 'onDelete'
 >
 
 function SortableItemRow({
   item,
   sortingEnabled,
   ...handlers
-}: { item: ListItem; sortingEnabled: boolean } & ItemHandlers) {
+}: { item: ListItem; sortingEnabled: boolean } & ItemProps) {
   const sortable = useSortableRow(item.id, !sortingEnabled)
   return <ListItemRow item={item} sortable={sortingEnabled ? sortable : undefined} {...handlers} />
 }
@@ -53,14 +55,18 @@ export function ListDetailPage() {
 
   const scrollRef = useRef<HTMLDivElement>(null)
   const pageRef = useRef<HTMLDivElement>(null)
-  // Where focus lands once a deleted row is gone, which takes the focused menu down with it.
-  const [focusAfterDelete, setFocusAfterDelete] = useState<HTMLElement | null>(null)
+  // Where focus lands once what held it is gone: a deleted row's menu, or the one the assign
+  // picker was opened from.
+  const [focusNext, setFocusNext] = useState<HTMLElement | null>(null)
 
   useEffect(() => {
-    if (!focusAfterDelete) return
-    focusAfterDelete.focus()
-    setFocusAfterDelete(null)
-  }, [focusAfterDelete])
+    if (!focusNext) return
+    focusNext.focus()
+    setFocusNext(null)
+  }, [focusNext])
+
+  const todayKey = useLocalDay()
+  const [assigningId, setAssigningId] = useState<string | null>(null)
 
   const pileEnabled = usePileEnabled(listId)
   const pileExpanded = usePileExpanded(listId)
@@ -117,7 +123,7 @@ export function ListDetailPage() {
   function handleDeleteItem(itemId: string) {
     const row = scrollRef.current?.querySelector(`[data-item-id="${itemId}"]`)
     const neighbour = row?.nextElementSibling ?? row?.previousElementSibling
-    setFocusAfterDelete(
+    setFocusNext(
       neighbour?.querySelector<HTMLElement>('button[aria-label^="Actions for"]') ??
         pageRef.current?.querySelector<HTMLElement>('input[name="new-item"]') ??
         null,
@@ -146,6 +152,15 @@ export function ListDetailPage() {
     await updateListItem(listId, itemId, { due_date: dueDate })
   }
 
+  function closeAssign() {
+    setAssigningId(null)
+    setFocusNext(
+      scrollRef.current?.querySelector<HTMLElement>(
+        `[data-item-id="${assigningId}"] button[aria-label^="Actions for"]`,
+      ) ?? null,
+    )
+  }
+
   function handleReorder(orderedIds: string[]) {
     if (!detail) return
     if (!pileEnabled) {
@@ -163,10 +178,13 @@ export function ListDetailPage() {
     void reorderListItems(listId, merged)
   }
 
-  const itemHandlers: ItemHandlers = {
+  const itemHandlers: ItemProps = {
+    todayKey,
     onToggleChecked: handleToggleItem,
     onRename: handleRenameItem,
     onSetDueDate: handleSetDueDate,
+    onAssign: setAssigningId,
+    shared: activeDashboard?.is_shared === true,
     onDelete: handleDeleteItem,
   }
 
@@ -203,6 +221,9 @@ export function ListDetailPage() {
   // write the server refuses. The label waits for a known "no", not for an unknown.
   const canEdit = activeDashboard?.can_edit === true
   const viewOnly = activeDashboard?.can_edit === false
+  const assigning = canEdit ? detail.items.find((item) => item.id === assigningId) : undefined
+  // Forgotten once its item is off the page, or coming back to the list would reopen the picker.
+  if (assigningId && !assigning) setAssigningId(null)
 
   return (
     <div
@@ -316,6 +337,14 @@ export function ListDetailPage() {
           onAdd={handleAddItem}
           checkedItems={pile}
           onRestore={handleRestoreItem}
+        />
+      )}
+      {assigning && (
+        <AssignItemDialog
+          item={assigning}
+          dashboardId={detail.dashboard_id}
+          onAssign={(userId) => updateListItem(listId, assigning.id, { assigned_to: userId })}
+          onClose={closeAssign}
         />
       )}
     </div>

@@ -23,6 +23,14 @@ export type {
   TrashedListSummary as TrashedList,
 } from './generated/contract'
 
+/** What the app changes about an item, one field or several at a time. */
+export type ListItemChange = {
+  text?: string
+  checked?: boolean
+  due_date?: string | null
+  assigned_to?: string | null
+}
+
 export async function apiGetLists(dashboardId?: string | null): Promise<ListResponse[]> {
   const query = new URLSearchParams()
   if (dashboardId) query.set('dashboard_id', dashboardId)
@@ -126,7 +134,7 @@ export async function apiUpdateItem(
   itemId: string,
   // `due_date` is a plain YYYY-MM-DD calendar day, not a timestamp — it is what the agenda's
   // TODAY/OVERDUE split compares against, so it must not carry a time or a zone. `null` clears it.
-  body: { text?: string; checked?: boolean; due_date?: string | null },
+  body: ListItemChange,
 ): Promise<ListItemResponse> {
   const res = await apiFetch(`/api/lists/${listId}/items/${itemId}`, {
     method: 'PATCH',

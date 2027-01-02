@@ -3,14 +3,22 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ListWidgetConfig } from '../../../api/dashboards'
 import { ApiError } from '../../../api/http'
 import type { ListItem } from '../../../api/lists'
+import { useLocalDay } from '../../../hooks/useLocalDay'
 import { addListItem, updateListItem, useListDetail } from '../../../resources/listData'
 import { useDashboardStore } from '../../../stores/dashboard'
-import { dateKey, formatCalendarDay, startOfDay } from '../../../utils/calendar/calendarUtils'
 import { cn } from '../../../utils/shared/cn'
 import { scrollToNewestItem } from '../../../utils/shared/scrollToNewestItem'
+import { ParticipantDots } from '../../calendar/ParticipantDots'
 import { AddItemForm } from '../../lists/AddItemForm'
 import { partitionItems, setPileEnabled, usePileEnabled } from '../../lists/checkedPile'
+import { describeDueDay } from '../../lists/dueDay'
 import { WidgetErrorState } from '../WidgetErrorState'
+
+const DUE_TONE = {
+  overdue: 'bg-red-500/10 text-red-400',
+  today: 'bg-amber-500/10 text-amber-300',
+  neutral: 'bg-zinc-800 text-zinc-500',
+} as const
 
 export function ListWidget({
   listId,
@@ -30,6 +38,7 @@ export function ListWidget({
   const updateWidget = useDashboardStore((s) => s.updateWidget)
   const { data: detail, error, refetch } = useListDetail(listId, dashboardId)
 
+  const todayKey = useLocalDay()
   const pileOn = usePileEnabled(listId)
   // A transient peek, deliberately not the page's persisted expand state: the tile's whole
   // point is showing only unchecked items, so it re-collapses on remount.
@@ -106,50 +115,51 @@ export function ListWidget({
   const total = detail.items.length
   const progress = total > 0 ? (checkedCount / total) * 100 : 0
 
-  const renderRow = (item: ListItem) => (
-    <button
-      key={item.id}
-      type="button"
-      disabled={!canEdit}
-      data-checked={item.checked}
-      data-item-id={item.id}
-      onClick={() => void handleToggle(item)}
-      className="flex items-start gap-2 w-full text-left px-0.5 py-0.5 rounded enabled:hover:bg-zinc-800/50 transition-colors group/item"
-    >
-      <span
-        className={cn(
-          'mt-0.5 shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors',
-          item.checked
-            ? 'bg-blue-500 border-blue-500'
-            : 'border-zinc-700 group-hover/item:border-zinc-500',
-        )}
+  const renderRow = (item: ListItem) => {
+    const due = item.due_date ? describeDueDay(item.due_date, item.checked, todayKey) : null
+    return (
+      <button
+        key={item.id}
+        type="button"
+        disabled={!canEdit}
+        data-checked={item.checked}
+        data-item-id={item.id}
+        onClick={() => void handleToggle(item)}
+        className="flex items-start gap-2 w-full text-left px-0.5 py-0.5 rounded enabled:hover:bg-zinc-800/50 transition-colors group/item"
       >
-        {item.checked && <Check size={9} strokeWidth={3} className="text-white" />}
-      </span>
-      <span
-        className={cn(
-          'text-xs flex-1 truncate leading-4 mt-0.5',
-          item.checked ? 'line-through text-zinc-600' : 'text-zinc-300',
-        )}
-      >
-        {item.text}
-      </span>
-      {/* Read-only here — the picker lives on the list page. Overdue is only meaningful for
-          an outstanding item, so a checked one stays neutral. */}
-      {item.due_date && (
         <span
           className={cn(
-            'shrink-0 rounded px-1 py-0.5 text-[11px] tabular-nums leading-none mt-0.5',
-            !item.checked && item.due_date < dateKey(startOfDay(new Date()))
-              ? 'bg-red-500/10 text-red-400'
-              : 'bg-zinc-800 text-zinc-500',
+            'mt-0.5 shrink-0 w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors',
+            item.checked
+              ? 'bg-blue-500 border-blue-500'
+              : 'border-zinc-700 group-hover/item:border-zinc-500',
           )}
         >
-          {formatCalendarDay(item.due_date)}
+          {item.checked && <Check size={9} strokeWidth={3} className="text-white" />}
         </span>
-      )}
-    </button>
-  )
+        <span
+          className={cn(
+            'text-xs flex-1 truncate leading-4 mt-0.5',
+            item.checked ? 'line-through text-zinc-600' : 'text-zinc-300',
+          )}
+        >
+          {item.text}
+        </span>
+        {/* Read-only here — both pickers live on the list page. */}
+        {item.assignee && <ParticipantDots participants={[item.assignee]} size="xs" />}
+        {due && (
+          <span
+            className={cn(
+              'shrink-0 rounded px-1 py-0.5 text-[11px] tabular-nums leading-none mt-0.5',
+              DUE_TONE[due.tone],
+            )}
+          >
+            {due.label}
+          </span>
+        )}
+      </button>
+    )
+  }
   return (
     <div className="flex flex-col gap-2 flex-1 min-h-0">
       {/* Progress bar */}

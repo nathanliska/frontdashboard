@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import ActivityEvent, EventType
-from tests.helpers import MemberFactory, create_dashboard, create_list, create_list_item, share_dashboard
+from tests.helpers import MemberFactory, create_dashboard, create_list, create_list_item, current_user, share_dashboard
 
 
 async def test_private_list_is_only_visible_to_owner(auth_client: AsyncClient, accounts: MemberFactory) -> None:
@@ -240,6 +240,67 @@ async def test_item_update_event_values_are_json_safe(
     }
     # Only the submitted fields are echoed.
     assert set(event.payload["values"]) == set(event.payload["fields"])
+
+
+async def test_an_item_is_assigned_only_to_someone_on_the_dashboard(auth_client: AsyncClient, accounts: MemberFactory) -> None:
+    dashboard = await create_dashboard(auth_client)
+    lst = await create_list(auth_client, dashboard["id"])
+    item = await create_list_item(auth_client, lst["id"])
+    member = await accounts("member@example.com")
+    stranger = await accounts("stranger@example.com")
+    await share_dashboard(auth_client, dashboard["id"], member, "viewer")
+    member_id = (await current_user(member))["id"]
+    stranger_id = (await current_user(stranger))["id"]
+    url = f"/api/lists/{lst['id']}/items"
+
+    for outsider in (stranger_id, str(uuid.uuid4())):
+        assert (await auth_client.patch(f"{url}/{item['id']}", json={"assigned_to": outsider})).status_code == 422
+        assert (await auth_client.post(url, json={"text": "Eggs", "assigned_to": outsider})).status_code == 422
+
+    for assignee in (member_id, dashboard["user_id"]):
+        resp = await auth_client.patch(f"{url}/{item['id']}", json={"assigned_to": assignee})
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["assignee"]["user_id"] == assignee
+    assert (await member.patch(f"{url}/{item['id']}", json={"assigned_to": member_id})).status_code == 403
+
+
+async def test_an_assignee_who_left_keeps_their_items_until_changed(auth_client: AsyncClient, accounts: MemberFactory) -> None:
+    dashboard = await create_dashboard(auth_client)
+    lst = await create_list(auth_client, dashboard["id"])
+    item = await create_list_item(auth_client, lst["id"])
+    member = await accounts("leaver@example.com")
+    await share_dashboard(auth_client, dashboard["id"], member)
+    me = await current_user(member)
+    named = {"user_id": me["id"], "display_name": me["display_name"]}
+    url = f"/api/lists/{lst['id']}/items/{item['id']}"
+    assert (await auth_client.patch(url, json={"assigned_to": me["id"]})).status_code == 200
+    assert (await member.delete(f"/api/dashboards/{dashboard['id']}/membership")).status_code == 204
+
+    kept = await auth_client.patch(url, json={"text": "Renamed", "assigned_to": me["id"]})
+    assert kept.status_code == 200, kept.text
+    (detail,) = (await auth_client.get("/api/lists/details", params={"dashboard_id": dashboard["id"]})).json()
+    assert detail["items"][0]["assignee"] == named
+    assert (await auth_client.get(f"/api/lists/{lst['id']}")).json()["items"][0]["assignee"] == named
+
+    cleared = await auth_client.patch(url, json={"assigned_to": None})
+    assert cleared.json()["assignee"] is None
+    assert (await auth_client.patch(url, json={"assigned_to": me["id"]})).status_code == 422
+
+
+async def test_assigning_keeps_the_name_out_of_the_activity_log(auth_client: AsyncClient, db_session: AsyncSession) -> None:
+    dashboard = await create_dashboard(auth_client)
+    lst = await create_list(auth_client, dashboard["id"])
+    url = f"/api/lists/{lst['id']}/items"
+    owner = dashboard["user_id"]
+    created = await auth_client.post(url, json={"text": "Eggs", "assigned_to": owner})
+    assert created.status_code == 201, created.text
+    assert (await auth_client.patch(f"{url}/{created.json()['id']}", json={"assigned_to": None})).status_code == 200
+
+    result = await db_session.execute(select(ActivityEvent.payload).order_by(ActivityEvent.event_id.desc()).limit(2))
+    for payload in result.scalars().all():
+        # Absent rather than partial: a client given neither reads the list again.
+        assert "item" not in payload
+        assert "values" not in payload
 
 
 async def test_list_details_returns_every_list_with_items_in_one_request(auth_client: AsyncClient) -> None:

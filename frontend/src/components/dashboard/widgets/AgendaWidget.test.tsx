@@ -66,7 +66,7 @@ describe('AgendaWidget', () => {
     expect(screen.queryByText(/^Later /)).not.toBeInTheDocument()
   })
 
-  it('marks only the events that repeat', () => {
+  it('marks the events that repeat, and who a reminder is for', () => {
     const rent = event('rent', 'Rent', todayAt(9))
     renderWith([
       { ...rent, occurrence: { ...rent.occurrence, recurring: true } },
@@ -79,6 +79,7 @@ describe('AgendaWidget', () => {
         listId: 'list-1',
         listName: 'Groceries',
         priority: null,
+        assignee: { user_id: 'lee', display_name: 'Lee' },
         status: 'today',
       },
     ])
@@ -87,6 +88,8 @@ describe('AgendaWidget', () => {
     expect(row('Rent')).toHaveTextContent('Repeats')
     expect(row('Dentist')).not.toHaveTextContent('Repeats')
     expect(row('Buy milk')).not.toHaveTextContent('Repeats')
+    // A reminder's one mark is who it is for.
+    expect(screen.getByRole('img', { name: 'For Lee' })).toBeInTheDocument()
   })
 
   it('labels a multi-day event with its weekday, or Today for as long as it runs', () => {

@@ -9,7 +9,9 @@ import {
   makeListDetail as baseListDetail,
   makeListItem as baseListItem,
   deferred,
+  makeSseEvent,
 } from '../../../test/fixtures'
+import { dateKey } from '../../../utils/calendar/calendarUtils'
 import { setPileEnabled } from '../../lists/checkedPile'
 import { ListWidget } from './ListWidget'
 
@@ -66,6 +68,40 @@ describe('ListWidget', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('shows who an item is for and a near due date, on the row that checks it', async () => {
+    const today = dateKey(new Date())
+    const assignee = { user_id: 'lee', display_name: 'Lee' }
+    apiMocks.apiGetList.mockResolvedValue(
+      makeListDetail({
+        items: [makeListItem({ due_date: today, assigned_to: 'lee', assignee })],
+      }),
+    )
+    render(<ListWidget listId="list-1" widgetId="widget-1" config={{}} canEdit={false} />)
+    expect(await screen.findByRole('button', { name: /Buy milk.*For Lee.*Today/ })).toBeVisible()
+  })
+
+  it('reads the list again when another person reassigns an item', async () => {
+    const assignee = { user_id: 'lee', display_name: 'Lee' }
+    apiMocks.apiGetList.mockResolvedValueOnce(makeListDetail())
+    render(<ListWidget listId="list-1" widgetId="widget-1" config={{}} canEdit={false} />)
+    await screen.findByText('Buy milk')
+    apiMocks.apiGetList.mockResolvedValueOnce(
+      makeListDetail({ items: [makeListItem({ assigned_to: 'lee', assignee })] }),
+    )
+    act(() =>
+      handleListResourceEvent(
+        makeSseEvent({
+          event_type: 'list.item.updated',
+          entity_type: 'list_item',
+          entity_id: 'item-1',
+          payload: { dashboard_id: 'dash-1', list_id: 'list-1', fields: ['assigned_to'] },
+        }),
+        { isOwnEcho: false },
+      ),
+    )
+    expect(await screen.findByRole('img', { name: 'For Lee' })).toBeVisible()
   })
 
   it('keeps current list items visible during a background SSE revalidation', async () => {

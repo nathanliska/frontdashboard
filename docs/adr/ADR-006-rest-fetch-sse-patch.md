@@ -1,6 +1,6 @@
 # ADR-006: REST for Initial Fetch, SSE for Incremental Patch
 
-**Date:** 2026-07-20 (amended 2026-08-09, 2026-11-12, 2026-11-13, 2026-11-22)
+**Date:** 2026-07-20 (amended 2026-08-09, 2026-11-12, 2026-11-13, 2026-11-22, 2027-01-02)
 
 ## Context
 
@@ -19,7 +19,8 @@ Every resource does an **initial REST fetch**; **SSE events then patch caches in
 - **Hot events carry the new state.** List reorder and item check/update payloads carry the changed
   fields (or the id order), an item create carries the whole new row and an item delete names its
   item, so other clients patch in place with no follow-up GET. A refetch happens only if the
-  payload is absent (older events), the client does not hold the list or holds it stale, or the
+  payload is absent (older events, or an item write that names an assignee, which
+  [FDR-005 §6](../fdr/FDR-005-lists.md) keeps out of the log), the client does not hold the list or holds it stale, or the
   patched result diverges from cache.
 - **Cold events invalidate-and-refetch.** Rarer events, such as a list being created,
   deliberately keep the self-healing invalidate-and-refetch path: correctness is worth more than
